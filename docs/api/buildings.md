@@ -102,13 +102,13 @@ The foreign key on `BOX.building_id` is the last guard: if a box is moved in bet
 |---|---|---|
 | 403 | Master mode is off | Turn on Master mode first. |
 | 404 | No building has this id | This building doesn't exist. |
-| 409 | Boxes still use the building | These boxes still use this building. Move the active boxes to another building, and permanently delete or restore and move the deleted ones first. |
+| 409 | Boxes still use the building | Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently. |
 
 The 409 lists the boxes in the way in `details` (D-204), the same way as `DELETE /api/categories/{id}` in [categories.md](categories.md):
 
 ```json
 {
-  "error": "These boxes still use this building. Move the active boxes to another building, and permanently delete or restore and move the deleted ones first.",
+  "error": "Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently.",
   "details": {
     "boxes": [
       { "id": 6377, "isDeleted": true },

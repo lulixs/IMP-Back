@@ -74,4 +74,47 @@ public class BuildingsController : ControllerBase {
         await transaction.CommitAsync(ct);
         return StatusCode(201, new BuildingSummary { Id = buildingId, Name = name});
     }
+
+    // DELETE /api/buildings/{id}. Master Mode only. Removes building that no boxes use and writes BUILDLING PERMANENTLY_DELETED
+    [HttpDelete("{id:int}")]
+    [RequireMasterMode]
+    public async Task<IActionResult> Remove(int id, CancellationToken ct) {
+        await using var connection = await db.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+
+        string? name = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT name FROM BUILDING WHERE id = @id FOR UPDATE",
+            new { id }, transaction, cancellationToken: ct));
+        if (name == null) {
+            throw ApiError.NotFound("This building doesn't exist.");
+        }
+        
+        var boxes =(await connection.QueryAsync<BoxConflictSummary>(new CommandDefinition(
+            """
+            SELECT id, deleted_at IS NOT NULL AS is_deleted
+            FROM BOX
+            WHERE building_id = @id
+            ORDER by id
+            """,
+            new { id }, transaction, cancellationToken: ct))).ToList();
+
+        if (boxes.Count > 0) {
+            throw ApiError.Conflict("Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently.",
+            details: new { boxes });
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition("DELETE FROM BUILDING WHERE id = @id", new { id }, transaction, cancellationToken: ct));
+        await AuditLog.WriteAsync(connection, new AuditEntry {
+            EmployeeId = User.GetEmployeeId()!.Value,
+            IsElevated = true,
+            DeviceId = User.GetDeviceId()!.Value,
+            ActionType = AuditAction.PERMANENTLY_DELETED,
+            TargetType = AuditTarget.BUILDING,
+            TargetId = id,
+            TargetLabel = name,
+        }, transaction, ct);
+        await transaction.CommitAsync(ct);
+
+        return NoContent();
+    }
 }
