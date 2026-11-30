@@ -2,8 +2,10 @@ using Dapper;
 using Imp.Api.Data;
 using Imp.Api.Models;
 using Imp.Api.Security;
+using Imp.Api.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace Imp.Api.Controllers;
 
@@ -34,5 +36,42 @@ public class BuildingsController : ControllerBase {
             """,
             cancellationToken: ct));
         return Ok(new { buildings });
+    }
+
+    // POST /api/buildings. Master mode only. Adds a building and writes BUILDING ADDED.
+    [HttpPost]
+    [RequireMasterMode]
+    public async Task<IActionResult> Add(NewBuildingRequest request, CancellationToken ct) {
+        var name = request.Name?.Trim() ?? "";
+        if (name.Length == 0) {
+            throw ApiError.BadRequest("Enter a building name.");
+        }
+        if (name.Length > 100) {
+            throw ApiError.BadRequest("Building names can be at most 100 characters.");
+        }
+        
+        await using var connection = await db.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+
+        int buildingId;
+        try {
+            buildingId = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+              "INSERT INTO BUILDING (name) VALUES (@name); SELECT LAST_INSERT_ID();",
+              new { name }, transaction, cancellationToken: ct));
+        } catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.DuplicateKeyEntry) {
+            throw ApiError.Conflict("A building with this name already exists. Choose another name.");
+        }
+        await AuditLog.WriteAsync(connection, new AuditEntry {
+            EmployeeId = User.GetEmployeeId()!.Value,
+            IsElevated = true,
+            DeviceId = User.GetDeviceId()!.Value,
+            ActionType = AuditAction.ADDED,
+            TargetType = AuditTarget.BUILDING,
+            TargetId = buildingId,
+            TargetLabel = name,
+        }, transaction, ct);
+
+        await transaction.CommitAsync(ct);
+        return StatusCode(201, new BuildingSummary { Id = buildingId, Name = name});
     }
 }
