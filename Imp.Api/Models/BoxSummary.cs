@@ -27,3 +27,9 @@ public class BoxSummary {
     public int DaysStored { get; set; }
     public bool StoredTooLong { get; set; }
 }
+
+// One box in the way of a building or category DELETE, listed in the 409 (Conflict) details
+public class BoxConflictSummary {
+    public int Id { get; set; }
+    public bool IsDeleted { get; set; }
+}
