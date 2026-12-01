@@ -270,7 +270,35 @@ The app chooses the address when it starts, with `--dart-define=API_BASE_URL=...
 
 **Plain HTTP works on Android.** The app uses Dart's `http` package, which doesn't go through Android's block on plain HTTP, so no `usesCleartextTraffic` setting is needed. The release build uses HTTPS.
 
-**Chrome:** the API allows requests from any web page while in Development mode (CORS), so `flutter run -d chrome` works. Other platforms do not need this.
+**Chrome (CORS):** a web page can only call the API if the API allows that page's address. In Development mode (`dotnet run`) every address is allowed, so `flutter run -d chrome` works. Outside Development (the live server, or Production mode on your laptop), only the addresses in `Cors:AllowedOrigins` are allowed, with GET, POST, PUT, and DELETE and the `Authorization` and `Content-Type` headers. The Android app isn't a web page, so it doesn't need this.
+
+### Chrome against the live server
+
+Run Chrome on a fixed port, so its address doesn't change between runs:
+
+```
+flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://<server address>
+```
+
+On the server, allow that address with an environment variable. For more addresses, add `Cors__AllowedOrigins__1`, `Cors__AllowedOrigins__2`, and so on:
+
+```
+Cors__AllowedOrigins__0=http://localhost:8080
+```
+
+The address must match exactly: `http` or `https`, the host, and the port, with no slash at the end. With no addresses set, no web page can call the API outside Development.
+
+To check it on your laptop, run the API in Production mode. `appsettings.Development.json` isn't read then, so pass the connection string and the secret too:
+
+```
+ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:5000 \
+ConnectionStrings__IMP="Server=localhost;Port=3307;Database=IMP;User=imp;Password=imp" \
+Jwt__Secret="<the Secret from appsettings.Development.json>" \
+Cors__AllowedOrigins__0=http://localhost:8080 \
+dotnet run --project Imp.Api --no-launch-profile
+```
+
+Chrome on port 8080 works. Chrome on any other port, such as 8081, is refused: the browser blocks the reply and the app says it can't reach the server. Swagger is off in Production mode.
 
 ## Database connection
 
@@ -401,7 +429,7 @@ The API runs on plain HTTP while we develop on our own computers (decision D-136
 | `Specify a project or solution file` | Add `--project Imp.Api` to the command, or run it inside `Imp.Api/`. |
 | `NETSDK1226: Prune Package data not found` (Arch Linux) | Install `aspnet-runtime` and `aspnet-targeting-pack` (see Setup). |
 | `address already in use` on port 5000 (Mac) | Turn off AirPlay Receiver in System Settings, General, AirDrop & Handoff. |
-| Flutter in Chrome shows a CORS error | Check the API is running in Development mode (`dotnet run` does this). |
+| Flutter in Chrome shows a CORS error | In Development mode (`dotnet run`) every address is allowed. Outside it, check that Chrome's exact address, such as `http://localhost:8080`, is in `Cors__AllowedOrigins__0`, and that Chrome was started with `--web-port` (see [Chrome against the live server](#chrome-against-the-live-server)). |
 | Android app cannot reach the API | On the emulator, start the app with `--dart-define=API_BASE_URL=http://10.0.2.2:5000`. On a real device, see the address table above. |
 
 ## Claude prompt logs
