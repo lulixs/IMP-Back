@@ -109,7 +109,7 @@ public class BuildingsController : ControllerBase {
             """,
             new { id }, transaction, cancellationToken: ct))).ToList();
 
-        // The app shows these boxes under the message.\
+        // The app shows these boxes under the message.
         if (boxes.Count > 0) {
             throw ApiError.Conflict("Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently.",
             details: new { boxes });
@@ -117,7 +117,7 @@ public class BuildingsController : ControllerBase {
 
         await connection.ExecuteAsync(new CommandDefinition("DELETE FROM BUILDING WHERE id = @id", new { id }, transaction, cancellationToken: ct));
 
-        // The label is the name, since the building row is gone after this.\
+        // The label is the name, since the building row is gone after this.
         await AuditLog.WriteAsync(connection, new AuditEntry {
             EmployeeId = User.GetEmployeeId()!.Value,
             IsElevated = true,
