@@ -143,13 +143,13 @@ The foreign key on `BOX.category_id` is the last guard: if a box is added betwee
 |---|---|---|
 | 403 | Master mode is off | Turn on Master mode first. |
 | 404 | No category has this id | This category doesn't exist. |
-| 409 | Boxes still use the category | These boxes still use this category. Move the active boxes to another category, and permanently delete or restore and move the deleted ones first. |
+| 409 | Boxes still use the category | Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently. |
 
 The 409 also lists the boxes in the way in `details` (D-204), sorted by box number, so the app can show them as wireframe 11a does for buildings:
 
 ```json
 {
-  "error": "These boxes still use this category. Move the active boxes to another category, and permanently delete or restore and move the deleted ones first.",
+  "error": "Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently.",
   "details": {
     "boxes": [
       { "id": 6377, "isDeleted": true },

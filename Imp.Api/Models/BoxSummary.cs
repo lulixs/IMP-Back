@@ -29,6 +29,7 @@ public class BoxSummary {
 }
 
 // For Categories Controller when a DELETE throws a 409 (Conlfict)
+// One box in the way of a building or category DELETE, listed in the 409 (Conflict) details
 public class BoxConflictSummary {
     public int Id { get; set; }
     public bool IsDeleted { get; set; }
