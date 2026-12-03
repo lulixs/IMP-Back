@@ -1,43 +1,51 @@
-IMP-Back
+# IMP-Back
 
-The backend for IMP (Inventory Management Platform). It is a web API built with ASP.NET Core on .NET 10. The Flutter app (IMP-Front) calls it over HTTP and gets JSON back.
+The backend for IMP (Inventory Management Platform). It is a web API built with ASP.NET Core on .NET 10. The Flutter app ([IMP-Front](https://github.com/lulixs/IMP-Front)) calls it over HTTP and gets JSON back.
 
-**Status:** early. The working endpoints are `GET /api/health`, `GET /api/health/database`, `GET /api/dashboard` (the first endpoint that reads real data), first-time setup (`GET /api/setup/status` and `POST /api/setup`), tablet setup (`POST /api/devices` and `POST /api/devices/renew`), employee sign-in and sign-out (`GET /api/employees/active`, `POST /api/sessions`, and `DELETE /api/sessions/current`), Master mode on and off (`POST /api/master-mode` and `DELETE /api/master-mode`), box search, one box, and creating, saving, and soft-deleting a box (`GET /api/boxes`, `GET /api/boxes/{id}`, `POST /api/boxes`, `PUT /api/boxes/{id}`, and `DELETE /api/boxes/{id}`), the category and building lists with their box counts (`GET /api/categories` and `GET /api/buildings`), adding and deleting a category (`POST /api/categories`, and `DELETE /api/categories/{id}`, Master mode only), and adding and removing buildings (`POST /api/buildings` and `DELETE /api/buildings/{id}`, Master mode only). The dashboard's JSON shape is in [docs/api/dashboard.md](docs/api/dashboard.md), and it takes the session token (D-164). Everything in [docs/api/auth.md](docs/api/auth.md) is built, including sign-in tokens. `[RequireMasterMode]` is built, and deleting a category and adding and removing buildings use it (see [Endpoints that need Master mode](#endpoints-that-need-master-mode)). The MySQL database runs in Docker (see [Database setup](#database-setup)), and the API connects to it (see [Database connection](#database-connection)). Contracts written but not built yet: editing categories, editing buildings, employee accounts, deleted items, the audit log, alerts, settings, and Signed-in Devices (all in [docs/api/](docs/api/)). The shared error format in [docs/api/README.md](docs/api/README.md) is built (see [Errors and logging](#errors-and-logging)), including the optional `details` field (`ApiError.Conflict` takes it). `DELETE /api/categories/{id}` and `DELETE /api/buildings/{id}` both send `details`: a blocked delete (409) lists the boxes still using the category or building. The audit log helper (`AuditLog.WriteAsync`) is built: it checks each action and target pair against the ERD and writes the entry inside the caller's transaction. Every entry's `details` uses the shape in the Audit details section of [docs/api/boxes.md](docs/api/boxes.md), and the sample audit rows match it. `POST /api/setup` is the first endpoint to use it. main
+**Status:** early. The working endpoints are `GET /api/health`, `GET /api/health/database`, `GET /api/dashboard` (the first endpoint that reads real data), first-time setup (`GET /api/setup/status` and `POST /api/setup`), tablet setup (`POST /api/devices` and `POST /api/devices/renew`), employee sign-in and sign-out (`GET /api/employees/active`, `POST /api/sessions`, and `DELETE /api/sessions/current`), Master mode on and off (`POST /api/master-mode` and `DELETE /api/master-mode`), box search, one box, and creating, saving, and soft-deleting a box (`GET /api/boxes`, `GET /api/boxes/{id}`, `POST /api/boxes`, `PUT /api/boxes/{id}`, and `DELETE /api/boxes/{id}`), the category and building lists with their box counts (`GET /api/categories` and `GET /api/buildings`), adding and removing buildings (`POST /api/buildings` and `DELETE /api/buildings/{id}`, Master mode only), and adding, editing, and deleting categories (`POST /api/categories`, `PUT /api/categories/{id}`, and `DELETE /api/categories/{id}`, the delete Master mode only). The dashboard's JSON shape is in [docs/api/dashboard.md](docs/api/dashboard.md), and it takes the session token (D-164). Everything in [docs/api/auth.md](docs/api/auth.md) is built, including sign-in tokens. `[RequireMasterMode]` is built, and adding and removing buildings are the first endpoints to use it (see [Endpoints that need Master mode](#endpoints-that-need-master-mode)). The MySQL database runs in Docker (see [Database setup](#database-setup)), and the API connects to it (see [Database connection](#database-connection)). Contracts written but not built yet: employee accounts, deleted items, the audit log, alerts, settings, and Signed-in Devices (all in [docs/api/](docs/api/)). The shared error format in [docs/api/README.md](docs/api/README.md) is built (see [Errors and logging](#errors-and-logging)), including the optional `details` field (`ApiError.Conflict` takes it). `DELETE /api/buildings/{id}` is the first endpoint to send `details`: a blocked delete (409) lists the boxes in the way, and `DELETE /api/categories/{id}` does the same. The audit log helper (`AuditLog.WriteAsync`) is built: it checks each action and target pair against the ERD and writes the entry inside the caller's transaction. Every entry's `details` uses the shape in the Audit details section of [docs/api/boxes.md](docs/api/boxes.md), and the sample audit rows match it. `POST /api/setup` is the first endpoint to use it.
 
-Who does what
+## Who does what
 
 From week 13, each person owns whole features, from the endpoint to the page (D-215). Who owns what is on the team roadmap.
 
-Setup (once per computer)
-Install the .NET 10 SDK. Any 10.0.x version works.
-Windows or Mac: download the SDK from https://dotnet.microsoft.com/download
-Arch Linux: sudo pacman -S dotnet-sdk aspnet-runtime aspnet-targeting-pack
-Check it: dotnet --list-sdks should show a 10.0 version.
-Install VS Code with the C# Dev Kit extension.
-Install Docker, which runs the database.
-Windows or Mac: install Docker Desktop from https://www.docker.com/products/docker-desktop/ and leave it open while you work. Windows details are in db/DOCKER_GUIDE.md.
-Arch Linux: sudo pacman -S docker docker-compose, then sudo systemctl enable --now docker and sudo usermod -aG docker $USER. Log out and back in afterward.
-Check it: docker ps should print an empty table, not an error.
-Clone the repo:
+## Setup (once per computer)
+
+1. **Install the .NET 10 SDK.** Any 10.0.x version works.
+   - Windows or Mac: download the SDK from https://dotnet.microsoft.com/download
+   - Arch Linux: `sudo pacman -S dotnet-sdk aspnet-runtime aspnet-targeting-pack`
+   - Check it: `dotnet --list-sdks` should show a 10.0 version.
+2. **Install VS Code** with the **C# Dev Kit** extension.
+3. **Install Docker,** which runs the database.
+   - Windows or Mac: install Docker Desktop from https://www.docker.com/products/docker-desktop/ and leave it open while you work. Windows details are in [db/DOCKER_GUIDE.md](db/DOCKER_GUIDE.md).
+   - Arch Linux: `sudo pacman -S docker docker-compose`, then `sudo systemctl enable --now docker` and `sudo usermod -aG docker $USER`. Log out and back in afterward.
+   - Check it: `docker ps` should print an empty table, not an error.
+4. **Clone the repo:**
+   ```
    git clone git@github.com:lulixs/IMP-Back.git
    cd IMP-Back
-Run it
+   ```
 
-Start the database first (see Database setup) and wait for (healthy). Then, from the repo folder:
+## Run it
 
+Start the database first (see [Database setup](#database-setup)) and wait for `(healthy)`. Then, from the repo folder:
+
+```
 dotnet run --project Imp.Api
+```
 
-Wait for Now listening on: http://localhost:5000, then open:
+Wait for `Now listening on: http://localhost:5000`, then open:
 
-http://localhost:5000/api/health shows {"status":"ok"} if the server is running.
-http://localhost:5000/api/health/database shows {"database":"ok"} if the API can reach MySQL
-GET /api/dashboard shows the box counts for every category (needs the database running). It takes a session token, so opened straight in a browser it returns 401 with sessionEnded. Try it in Swagger after Authorize instead.
-http://localhost:5000/swagger lists every endpoint and lets you send test requests from the browser.
-To call an endpoint that needs a token in Swagger, click Authorize and paste a device or session token (without the word Bearer), as described in docs/api/auth.md.
+- http://localhost:5000/api/health shows `{"status":"ok"}` if the server is running.
+- http://localhost:5000/api/health/database shows `{"database":"ok"}` if the API can reach MySQL
+- `GET /api/dashboard` shows the box counts for every category (needs the database running). It takes a session token, so opened straight in a browser it returns 401 with `sessionEnded`. Try it in Swagger after Authorize instead.
+- http://localhost:5000/swagger lists every endpoint and lets you send test requests from the browser.
+- To call an endpoint that needs a token in Swagger, click **Authorize** and paste a device or session token (without the word `Bearer`), as described in [docs/api/auth.md](docs/api/auth.md).
 
-Stop the server with Ctrl+C. After changing code, stop and run it again.
+Stop the server with `Ctrl+C`. After changing code, stop and run it again.
 
-Project layout
+## Project layout
+
+```
 IMP-Back/
 ├── README.md
 ├── CLAUDE.md                         points Claude Code to this README
@@ -78,7 +86,7 @@ IMP-Back/
 │   │   ├── MasterModeController.cs   POST /api/master-mode (turn on) and DELETE /api/master-mode (turn off)
 │   │   ├── DashboardController.cs    GET /api/dashboard
 │   │   ├── BoxController.cs          GET /api/boxes (search), GET /api/boxes/{id} (one box), POST /api/boxes (create), PUT /api/boxes/{id} (save), and DELETE /api/boxes/{id} (soft delete)
-│   │   ├── CategoriesController.cs   GET /api/categories (list), POST /api/categories (add), and DELETE /api/categories/{id} (delete, Master mode only)
+│   │   ├── CategoriesController.cs   GET /api/categories (list), POST /api/categories (add), PUT /api/categories/{id} (edit), and DELETE /api/categories/{id} (delete, Master mode only)
 │   │   └── BuildingsController.cs    GET /api/buildings
 │   ├── Data/                         database access code
 │   │   ├── AuditLog.cs               writes one AUDIT_LOG entry, refusing pairs the ERD doesn't allow
@@ -95,11 +103,11 @@ IMP-Back/
 │   │   ├── AuditEntry.cs             one audit log entry, passed to AuditLog.WriteAsync
 │   │   ├── AuthRequests.cs           request bodies for setup, tablet setup, renew, sign-in, and Master mode
 │   │   ├── BoxRequests.cs            request bodies for POST /api/boxes and PUT /api/boxes/{id}
-│   │   ├── CategoryRequests.cs       request bodies for adding and editing a category
+│   │   ├── CategoryRequests.cs       request bodies for POST /api/categories and PUT /api/categories/{id}
 │   │   ├── EmployeeSummary.cs        one employee's id and name, for the sign-in screen and inside a box
 │   │   ├── Box.cs                    a box in the JSON shape from boxes.md, built from a BoxSummary
-│   │   ├── BoxSummary.cs             one flat row from the box query, one property per column, and the box id and deleted flag listed in a category delete's 409
-│   │   ├── CategorySummary.cs        a category's id, name, and symbol, inside a box and as the reply to adding a category
+│   │   ├── BoxSummary.cs             one flat row from the box query, one property per column, and the box id and deleted flag listed in a building or category delete's 409
+│   │   ├── CategorySummary.cs        a category's id, name, and symbol, inside a box and as the reply to adding or editing a category
 │   │   ├── CategoryListItem.cs       a category with its active and deleted box counts, for GET /api/categories
 │   │   ├── BuildingSummary.cs        a building's id and name, inside a box
 │   │   ├── BuildingListItem.cs       a building with its active and deleted box counts, for GET /api/buildings
@@ -133,233 +141,277 @@ IMP-Back/
     ├── BoxSaveTests.cs               PUT /api/boxes/{id}: 404s, the 409, rack and unrack, and each audit entry's details (needs the database)
     ├── BoxDeleteTests.cs             DELETE /api/boxes/{id}: the four delete columns, the 404s, and its audit entry (needs the database)
     ├── CategoriesControllerTests.cs  GET /api/categories, including the box counts (needs the database)
-    ├── CategoriesWriteTests.cs       POST and DELETE /api/categories: the name rules, the 409s, the audit entries, and Master mode for delete (needs the database)
+    ├── CategoriesWriteTests.cs       POST, PUT, and DELETE /api/categories: the name rules, the 409s, the audit entries, and Master mode for delete (needs the database)
     ├── BuildingsControllerTests.cs   GET /api/buildings, including the box counts (needs the database)
     ├── TestDatabase.cs               gives each database test its own employee, tablet, and cleanup
     ├── TestSetup.cs                  runs before any test: turns on the same Dapper setting as Program.cs
     ├── Support/ErdRules.cs           the ERD's table of allowed audit pairs, for the tests
     ├── Support/BoxTestData.cs        makes test categories, buildings, and boxes, and removes them afterward
     └── Imp.Api.Tests.csproj          test packages and a reference to Imp.Api
-Running tests
+```
+
+## Running tests
 
 From the repo folder:
 
+```
 dotnet test
+```
 
-This builds both projects and runs every test in Imp.Api.Tests/. Start the database first (see Database setup): the audit log tests write to it. If it isn't running, those tests are skipped with a message, not failed, so check the skipped count before a pull request. They are safe to run against your sample data. Each test makes its own employee and tablet with random names and removes everything it added. To run only one class, add a filter, for example dotnet test --filter PasswordHasherTests. Test classes run at the same time and share the CATEGORY table, so a test that adds categories gives them a random name prefix and counts only its own rows.
+This builds both projects and runs every test in `Imp.Api.Tests/`. Start the database first (see [Database setup](#database-setup)): the audit log tests write to it. If it isn't running, those tests are skipped with a message, not failed, so check the skipped count before a pull request. They are safe to run against your sample data. Each test makes its own employee and tablet with random names and removes everything it added. To run only one class, add a filter, for example `dotnet test --filter PasswordHasherTests`. Test classes run at the same time and share the `CATEGORY` table, so a test that adds categories gives them a random name prefix and counts only its own rows.
 
 The Master mode tests need a Master account in the database, from the sample data or from first-time setup. They read its email from the database and use a fake password check, so they work whichever one you have. If neither exists, they fail with a message saying so.
 
-TestSetup.cs turns on Dapper's MatchNamesWithUnderscores (see How the API talks to MySQL), because the tests never run Program.cs. If you change that line in Program.cs, change it in TestSetup.cs too.
+`TestSetup.cs` turns on Dapper's `MatchNamesWithUnderscores` (see [How the API talks to MySQL](#how-the-api-talks-to-mysql)), because the tests never run `Program.cs`. If you change that line in `Program.cs`, change it in `TestSetup.cs` too.
 
-The hashes in PasswordHasherTests.cs are copies of the ones in db/sample_data.sql. If the sample PINs or hashes change, update the test file too.
+The hashes in `PasswordHasherTests.cs` are copies of the ones in `db/sample_data.sql`. If the sample PINs or hashes change, update the test file too.
 
-API contracts
+## API contracts
 
-Each endpoint's JSON shape is written in docs/api/ before the endpoint is built, and the Flutter app (IMP-Front) codes against that file. If a shape needs to change, change the contract file first, then the code on both sides.
+Each endpoint's JSON shape is written in `docs/api/` before the endpoint is built, and the Flutter app (IMP-Front) codes against that file. If a shape needs to change, change the contract file first, then the code on both sides.
 
-How a request works
-The app sends a request, for example GET /api/health.
-ASP.NET Core matches the URL against the [Route] and [HttpGet] attributes on the controllers. URLs are not file paths.
-The matching method runs and returns a result, for example Ok(...) for status 200.
-ASP.NET Core turns the result into JSON and sends it back.
+## How a request works
 
-To add an endpoint, add a method to a controller (or a new class in Controllers/ whose name ends in Controller). It shows up in Swagger automatically.
+1. The app sends a request, for example `GET /api/health`.
+2. ASP.NET Core matches the URL against the `[Route]` and `[HttpGet]` attributes on the controllers. URLs are not file paths.
+3. The matching method runs and returns a result, for example `Ok(...)` for status 200.
+4. ASP.NET Core turns the result into JSON and sends it back.
 
-Write a number in a URL as {id:int}, not {id}, for example [HttpGet("{id:int}")]. Then /api/boxes/abc never reaches the method and gets the framework's 404, "This address doesn't exist on the server.", instead of a 400 that talks about the request body.
+To add an endpoint, add a method to a controller (or a new class in `Controllers/` whose name ends in `Controller`). It shows up in Swagger automatically.
 
-Endpoints that change a row
+Write a number in a URL as `{id:int}`, not `{id}`, for example `[HttpGet("{id:int}")]`. Then `/api/boxes/abc` never reaches the method and gets the framework's 404, "This address doesn't exist on the server.", instead of a 400 that talks about the request body.
 
-Read the row with SELECT ... FOR UPDATE inside the transaction, before checking it and changing it:
+## Endpoints that change a row
 
-csharp
+Read the row with `SELECT ... FOR UPDATE` inside the transaction, before checking it and changing it:
+
+```csharp
 await using var transaction = await connection.BeginTransactionAsync(ct);
 var box = await connection.QuerySingleOrDefaultAsync<BoxSummary>(new CommandDefinition(
     "SELECT * FROM BOX WHERE id = @id FOR UPDATE", new { id }, transaction, cancellationToken: ct));
-FOR UPDATE locks the row until the transaction commits or rolls back. Another request that locks the same row waits, then reads the row as the first one left it. Without it, two requests can both pass a check (such as the lastUpdatedAt match) and the second silently overwrites the first.
-Plain reads (GET endpoints) don't lock and never wait.
-When the query joins other tables, add OF with the alias of the table being changed (FOR UPDATE OF b), so the joined rows (a category, a building) aren't locked too.
-PUT /api/boxes/{id} and DELETE /api/boxes/{id} in BoxController.cs do this. Their simultaneous-request tests in BoxSaveTests.cs and BoxDeleteTests.cs fail if the lock is removed.
-DELETE /api/categories/{id} in CategoriesController.cs locks the category row the same way. A box can't be added to the category until the delete finishes, so the check for boxes still using it can't go stale.
-If the endpoint sets last_updated_at and a later save compares it (D-174), set it with GREATEST(UTC_TIMESTAMP(), COALESCE(last_updated_at + INTERVAL 1 SECOND, UTC_TIMESTAMP())), as PUT /api/boxes/{id} and DELETE /api/boxes/{id} do. The column holds whole seconds, so plain UTC_TIMESTAMP() could give two saves in the same second the same value, and the second would slip past the 409 check (D-212).
-The app-visible result is in the contract, for example Two tablets at once in docs/api/boxes.md.
-Endpoints that need Master mode
+```
 
-Put [RequireMasterMode] (Imp.Api/Security/RequireMasterModeAttribute.cs) on an endpoint, or on a whole controller, that only works in Master mode:
+- `FOR UPDATE` locks the row until the transaction commits or rolls back. Another request that locks the same row waits, then reads the row as the first one left it. Without it, two requests can both pass a check (such as the `lastUpdatedAt` match) and the second silently overwrites the first.
+- Plain reads (GET endpoints) don't lock and never wait.
+- When the query joins other tables, add `OF` with the alias of the table being changed (`FOR UPDATE OF b`), so the joined rows (a category, a building) aren't locked too.
+- `PUT /api/boxes/{id}` and `DELETE /api/boxes/{id}` in `BoxController.cs` do this. Their simultaneous-request tests in `BoxSaveTests.cs` and `BoxDeleteTests.cs` fail if the lock is removed.
+- `PUT /api/categories/{id}` and `DELETE /api/categories/{id}` in `CategoriesController.cs` lock the category row the same way. During a delete, no box can be added to the category until it finishes, so the check for boxes still using it can't go stale.
+- If the endpoint sets `last_updated_at` and a later save compares it (D-174), set it with `GREATEST(UTC_TIMESTAMP(), COALESCE(last_updated_at + INTERVAL 1 SECOND, UTC_TIMESTAMP()))`, as `PUT /api/boxes/{id}` and `DELETE /api/boxes/{id}` do. The column holds whole seconds, so plain `UTC_TIMESTAMP()` could give two saves in the same second the same value, and the second would slip past the 409 check (D-212).
+- The app-visible result is in the contract, for example Two tablets at once in [docs/api/boxes.md](docs/api/boxes.md).
 
-csharp
+## Endpoints that need Master mode
+
+Put `[RequireMasterMode]` (`Imp.Api/Security/RequireMasterModeAttribute.cs`) on an endpoint, or on a whole controller, that only works in Master mode:
+
+```csharp
 [HttpDelete("{id:int}")]
 [RequireMasterMode]
 public async Task<IActionResult> Remove(int id, CancellationToken ct) { ... }
-It reads DEVICE.is_elevated for the tablet in the session token on every request, since Master mode can be turned off at any time. It never puts Master mode in the token.
-If Master mode is off, the request stops with 403 and "Turn on Master mode first." (from docs/api/README.md), and the endpoint never runs.
-It needs the session token, so the controller must also have [Authorize(Policy = AuthPolicies.Session)]. Without it, every request is refused with sessionEnded.
-The endpoint's contract should list the 403 under its errors.
-DELETE /api/categories/{id} in CategoriesController.cs is the first endpoint to use it. CategoriesWriteTests.cs sends its requests through the attribute on that method, so removing the attribute fails a test.
-Errors and logging
+```
 
-Every error leaves the API in the shared JSON shape from docs/api/README.md, and every error is written to the log.
+- It reads `DEVICE.is_elevated` for the tablet in the session token on every request, since Master mode can be turned off at any time. It never puts Master mode in the token.
+- If Master mode is off, the request stops with 403 and "Turn on Master mode first." (from [docs/api/README.md](docs/api/README.md)), and the endpoint never runs.
+- It needs the session token, so the controller must also have `[Authorize(Policy = AuthPolicies.Session)]`. Without it, every request is refused with `sessionEnded`.
+- The endpoint's contract should list the 403 under its errors.
+- `CategoriesWriteTests.cs` sends `DELETE /api/categories/{id}` through the attribute on that method, so removing the attribute fails a test.
 
-Sending an error from your code
+## Errors and logging
 
-To report a problem the caller should know about, throw an ApiError (Imp.Api/Errors/ApiError.cs):
+Every error leaves the API in the shared JSON shape from [docs/api/README.md](docs/api/README.md), and every error is written to the log.
 
-csharp
+### Sending an error from your code
+
+To report a problem the caller should know about, throw an `ApiError` (`Imp.Api/Errors/ApiError.cs`):
+
+```csharp
 throw ApiError.NotFound("This box doesn't exist.");                                  // 404
 throw ApiError.BadRequest("Enter a shelf level from 1 to 3.");                       // 400
 throw ApiError.Unauthorized("Your session has ended. Sign in again.", "sessionEnded"); // 401 with a code
-throw ApiError.Conflict("These boxes still use this category. ...",
+throw ApiError.Conflict("Boxes still use this category. ...",
     details: new { boxes = blocking });                                              // 409 with details
 throw new ApiError(422, "...");                                                      // any other status
+```
 
-Shortcuts exist for 400, 401, 403, 404, and 409. The caller gets that status and {"error": "..."}, plus "code" and "details" only when they are passed (only Conflict takes details for now). details is written to JSON with the same camelCase names as the rest of the API, and its contents come from the endpoint's contract. DELETE /api/categories/{id} is the first endpoint to send it. Copy the sentence and code exactly from the endpoint's contract. The message is sent to the app, so never put secrets, SQL, or table names in it. Throw ApiError rather than returning NotFound() or BadRequest() with no body, which would get a general sentence instead of the contract's.
+Shortcuts exist for 400, 401, 403, 404, and 409. The caller gets that status and `{"error": "..."}`, plus `"code"` and `"details"` only when they are passed (only `Conflict` takes `details` for now). `details` is written to JSON with the same camelCase names as the rest of the API, and its contents come from the endpoint's contract. Copy the sentence and code exactly from the endpoint's contract. **The message is sent to the app, so never put secrets, SQL, or table names in it.** Throw `ApiError` rather than returning `NotFound()` or `BadRequest()` with no body, which would get a general sentence instead of the contract's.
 
-Everything else
-Any other exception (a database error, a bug) returns 500 with {"error": "Something went wrong. Please try again later.", "traceId": "..."}. The real error is never sent to the app. To find it, search the log for the traceId.
-Bad request bodies (unreadable JSON, wrong shape, missing body, or a number sent as a string like "2") return 400 with "The request body is invalid.", set by InvalidModelStateResponseFactory in Program.cs.
-Errors the framework makes with no body, such as 404 for an unknown URL or 405 for the wrong method, get the same JSON shape from UseStatusCodePages in Program.cs.
-If the caller disconnects mid-request, nothing is logged as an error.
-Where the logs are
-Where	What it contains
-The terminal running dotnet run	Everything (information, warnings, and errors)
-Imp.Api/logs/imp-YYYYMMDD.log	Warnings and errors only, with full exception details
-One file per day, and the 30 most recent days are kept (D-182).
-An ApiError below 500 is logged as a warning. Status 500 and above, and any other exception, are logged as errors.
-Each entry has the request method, path, status code, and traceId, followed by the exception and its stack trace.
-*.log is in .gitignore. Never commit log files or put them on a public web path, because they contain internal details such as SQL and table names.
-On the real server, the account running the API needs permission to write to Imp.Api/logs/.
-How it is built
-The error handler is the first app.Use(...) block in Program.cs. It must stay first so it catches errors from everything after it.
-Logging uses Serilog (the Serilog.AspNetCore package), set up at the top of Program.cs.
-Calling the API from the Flutter app
+### Everything else
+
+- **Any other exception** (a database error, a bug) returns 500 with `{"error": "Something went wrong. Please try again later.", "traceId": "..."}`. The real error is never sent to the app. To find it, search the log for the `traceId`.
+- **Bad request bodies** (unreadable JSON, wrong shape, missing body, or a number sent as a string like `"2"`) return 400 with "The request body is invalid.", set by `InvalidModelStateResponseFactory` in `Program.cs`.
+- **Errors the framework makes with no body,** such as 404 for an unknown URL or 405 for the wrong method, get the same JSON shape from `UseStatusCodePages` in `Program.cs`.
+- If the caller disconnects mid-request, nothing is logged as an error.
+
+### Where the logs are
+
+| Where | What it contains |
+|---|---|
+| The terminal running `dotnet run` | Everything (information, warnings, and errors) |
+| `Imp.Api/logs/imp-YYYYMMDD.log` | Warnings and errors only, with full exception details |
+
+- One file per day, and the 30 most recent days are kept (D-182).
+- An `ApiError` below 500 is logged as a warning. Status 500 and above, and any other exception, are logged as errors.
+- Each entry has the request method, path, status code, and `traceId`, followed by the exception and its stack trace.
+- `*.log` is in `.gitignore`. **Never commit log files or put them on a public web path,** because they contain internal details such as SQL and table names.
+- On the real server, the account running the API needs permission to write to `Imp.Api/logs/`.
+
+### How it is built
+
+- The error handler is the first `app.Use(...)` block in `Program.cs`. It must stay first so it catches errors from everything after it.
+- Logging uses [Serilog](https://serilog.net/) (the `Serilog.AspNetCore` package), set up at the top of `Program.cs`.
+
+## Calling the API from the Flutter app
 
 Use the address that matches where the app is running:
 
-App running on	Backend address
-Chrome	http://localhost:5000
-Android emulator	http://10.0.2.2:5000
-A real tablet on the same Wi-Fi	http://<this computer's IP>:5000 (also change localhost to 0.0.0.0 in launchSettings.json)
-An Android phone plugged in by USB	http://localhost:5000, after running adb reverse tcp:5000 tcp:5000
+| App running on | Backend address |
+|---|---|
+| Chrome | `http://localhost:5000` |
+| Android emulator | `http://10.0.2.2:5000` |
+| A real tablet on the same Wi-Fi | `http://<this computer's IP>:5000` (also change `localhost` to `0.0.0.0` in `launchSettings.json`) |
+| An Android phone plugged in by USB | `http://localhost:5000`, after running `adb reverse tcp:5000 tcp:5000` |
 
-The app chooses the address when it starts, with --dart-define=API_BASE_URL=... (D-158). The commands are in IMP-Front's README.
+The app chooses the address when it starts, with `--dart-define=API_BASE_URL=...` (D-158). The commands are in IMP-Front's README.
 
-Plain HTTP works on Android. The app uses Dart's http package, which doesn't go through Android's block on plain HTTP, so no usesCleartextTraffic setting is needed. The release build uses HTTPS.
+**Plain HTTP works on Android.** The app uses Dart's `http` package, which doesn't go through Android's block on plain HTTP, so no `usesCleartextTraffic` setting is needed. The release build uses HTTPS.
 
-Chrome: the API allows requests from any web page while in Development mode (CORS), so flutter run -d chrome works. Other platforms do not need this.
+**Chrome:** the API allows requests from any web page while in Development mode (CORS), so `flutter run -d chrome` works. Other platforms do not need this.
 
-Database connection
+## Database connection
 
-The connection details live in Imp.Api/appsettings.Development.json under the name IMP:
+The connection details live in `Imp.Api/appsettings.Development.json` under the name `IMP`:
 
-json
+```json
 "ConnectionStrings": {
   "IMP": "Server=localhost;Port=3307;Database=IMP;User=imp;Password=imp"
 }
-These match the MySQL container in db/docker-compose.yml. If you change the port or login there, change them here too.
-C# code reads it with builder.Configuration.GetConnectionString("IMP"). Never write the login into the code itself.
-These values only work against the MySQL container on your own computer, so committing them is fine.
-Never commit the real server's password. On the server, the connection string is set with an environment variable named ConnectionStrings__IMP, and this file is not used.
-The same file holds Jwt:Secret, which signs sign-in tokens on your computer. It is for development only, so committing it is fine. The live server sets its own secret as the Jwt__Secret environment variable, at least 32 characters (openssl rand -base64 48 makes one), and the API refuses to start without it.
-How the API talks to MySQL
-Libraries: MySqlConnector opens the connection to MySQL, and Dapper runs SQL and turns the rows into C# objects. We chose MySqlConnector over Oracle's MySql.Data because it has proper async support. Both are listed in Imp.Api.csproj and install by themselves on the first dotnet run or dotnet restore.
-Connection factory: Program.cs reads the IMP connection string once at startup and registers a MySqlConnectionFactory. If the string is missing, the API refuses to start and says why. The factory also sets a 5 second connection timeout, so a stopped database fails quickly instead of hanging.
-Using it in a controller: ask for IDbConnectionFactory in the constructor, open a connection, and run a query with Dapper:
-csharp
+```
+
+- These match the MySQL container in `db/docker-compose.yml`. If you change the port or login there, change them here too.
+- C# code reads it with `builder.Configuration.GetConnectionString("IMP")`. Never write the login into the code itself.
+- These values only work against the MySQL container on your own computer, so committing them is fine.
+- **Never commit the real server's password.** On the server, the connection string is set with an environment variable named `ConnectionStrings__IMP`, and this file is not used.
+- The same file holds `Jwt:Secret`, which signs sign-in tokens on your computer. It is for development only, so committing it is fine. The live server sets its own secret as the `Jwt__Secret` environment variable, at least 32 characters (`openssl rand -base64 48` makes one), and the API refuses to start without it.
+
+### How the API talks to MySQL
+
+- **Libraries:** [MySqlConnector](https://mysqlconnector.net/) opens the connection to MySQL, and [Dapper](https://github.com/DapperLib/Dapper) runs SQL and turns the rows into C# objects. We chose MySqlConnector over Oracle's `MySql.Data` because it has proper async support. Both are listed in `Imp.Api.csproj` and install by themselves on the first `dotnet run` or `dotnet restore`.
+- **Connection factory:** `Program.cs` reads the `IMP` connection string once at startup and registers a `MySqlConnectionFactory`. If the string is missing, the API refuses to start and says why. The factory also sets a 5 second connection timeout, so a stopped database fails quickly instead of hanging.
+- **Using it in a controller:** ask for `IDbConnectionFactory` in the constructor, open a connection, and run a query with Dapper:
+
+  ```csharp
   await using var connection = await _db.OpenConnectionAsync(cancellationToken);
   var boxes = await connection.QueryAsync<Box>("SELECT * FROM BOX LIMIT 5");
+  ```
 
-await using closes the connection when the method ends. Always pass values as parameters (new { id } with @id in the SQL) and never build SQL by joining strings, so users cannot inject SQL.
+  `await using` closes the connection when the method ends. Always pass values as parameters (`new { id }` with `@id` in the SQL) and never build SQL by joining strings, so users cannot inject SQL.
+- **Column names:** `Program.cs` turns on Dapper's `MatchNamesWithUnderscores`, so a snake_case column such as `alert_threshold_days` fills a PascalCase property such as `AlertThresholdDays`. ASP.NET Core then writes properties to JSON in camelCase (`alertThresholdDays`).
 
-Column names: Program.cs turns on Dapper's MatchNamesWithUnderscores, so a snake_case column such as alert_threshold_days fills a PascalCase property such as AlertThresholdDays. ASP.NET Core then writes properties to JSON in camelCase (alertThresholdDays).
-Database health check
+### Database health check
 
-GET /api/health/database opens a connection and runs SELECT 1.
+`GET /api/health/database` opens a connection and runs `SELECT 1`.
 
-Situation	Status	Body
-MySQL container running and login works	200	{"database":"ok"}
-Container stopped, wrong port, wrong login, or no answer within 5 seconds	503	{"database":"error"}
+| Situation | Status | Body |
+|---|---|---|
+| MySQL container running and login works | 200 | `{"database":"ok"}` |
+| Container stopped, wrong port, wrong login, or no answer within 5 seconds | 503 | `{"database":"error"}` |
 
 The reason for a failure is written to the API's console output (not sent to the caller). To try it:
 
+```
 cd db
 docker compose stop     # then open /api/health/database: shows "error"
 docker compose start    # wait for (healthy), then reload: shows "ok"
-Database setup
+```
 
-MySQL runs in a Docker container, so everyone gets the same version, tables, and test data. Install Docker first (see Setup). Run every command below from the db/ folder.
+## Database setup
 
-Start it
+MySQL runs in a Docker container, so everyone gets the same version, tables, and test data. Install Docker first (see Setup). Run every command below from the `db/` folder.
+
+### Start it
+
+```
 cd db
 docker compose up -d
 docker compose ps
+```
 
-The first start downloads MySQL and loads the tables and sample data, which takes about a minute. Wait until docker compose ps shows (healthy) before running the API.
+The first start downloads MySQL and loads the tables and sample data, which takes about a minute. Wait until `docker compose ps` shows `(healthy)` before running the API.
 
-Look inside
+### Look inside
 
 Open a MySQL prompt in the container:
 
+```
 docker exec -it imp-mysql mysql --default-character-set=utf8mb4 -uimp -pimp IMP
+```
 
-Try SHOW TABLES; or SELECT * FROM BOX LIMIT 5;, and type exit to leave. Without --default-character-set=utf8mb4, category emoji show as ?, but they are stored correctly.
+Try `SHOW TABLES;` or `SELECT * FROM BOX LIMIT 5;`, and type `exit` to leave. Without `--default-character-set=utf8mb4`, category emoji show as `?`, but they are stored correctly.
 
-To use a program such as DBeaver or MySQL Workbench instead, connect to host localhost, port 3307, database IMP, user imp, password imp.
+To use a program such as DBeaver or MySQL Workbench instead, connect to host `localhost`, port `3307`, database `IMP`, user `imp`, password `imp`.
 
-Stop, start, and reset
-What you want	Command
-Stop it (keeps the data)	docker compose stop
-Start it again	docker compose start
-Reset to fresh tables and sample data (deletes everything)	docker compose down -v then docker compose up -d
-Empty every table, to test first-time setup (run from the repo folder)	docker exec -i imp-mysql mysql -uimp -pimp IMP < db/clear_data.sql
-See errors	docker compose logs db
+### Stop, start, and reset
 
-In PowerShell, < doesn't work, so empty it with Get-Content db/clear_data.sql | docker exec -i imp-mysql mysql -uimp -pimp IMP instead. To get the sample data back afterward, reset.
+| What you want | Command |
+|---|---|
+| Stop it (keeps the data) | `docker compose stop` |
+| Start it again | `docker compose start` |
+| Reset to fresh tables and sample data (deletes everything) | `docker compose down -v` then `docker compose up -d` |
+| Empty every table, to test first-time setup (run from the repo folder) | `docker exec -i imp-mysql mysql -uimp -pimp IMP < db/clear_data.sql` |
+| See errors | `docker compose logs db` |
 
-The .sql files only run when the database is empty. After pulling changes to schema.sql or sample_data.sql, reset to see them.
+In PowerShell, `<` doesn't work, so empty it with `Get-Content db/clear_data.sql | docker exec -i imp-mysql mysql -uimp -pimp IMP` instead. To get the sample data back afterward, reset.
 
-Files
-File	What it does	Runs on
-schema.sql	Creates the IMP database and its 7 tables, following ERD v2.6	Your computer and the real server
-sample_data.sql	Clears the tables and fills them with test data	Your computer only, never the real server
-clear_data.sql	Empties every table (the same lines as the top of sample_data.sql), so the API starts at first-time setup	Your computer only, never the real server
-docker-compose.yml	Runs MySQL 8.0 on port 3307 and loads schema.sql and sample_data.sql on first start	Your computer only
+The `.sql` files only run when the database is empty. After pulling changes to `schema.sql` or `sample_data.sql`, reset to see them.
 
-Keep the table scripts and the sample data in separate files, so schema.sql can be run on the real server without the test data. Port 3307 is used instead of the usual 3306, so it does not clash with a MySQL already installed on your computer.
+### Files
 
-Test logins
+| File | What it does | Runs on |
+|---|---|---|
+| `schema.sql` | Creates the `IMP` database and its 7 tables, following ERD v2.6 | Your computer and the real server |
+| `sample_data.sql` | Clears the tables and fills them with test data | Your computer only, never the real server |
+| `clear_data.sql` | Empties every table (the same lines as the top of `sample_data.sql`), so the API starts at first-time setup | Your computer only, never the real server |
+| `docker-compose.yml` | Runs MySQL 8.0 on port 3307 and loads `schema.sql` and `sample_data.sql` on first start | Your computer only |
 
-The sample data comes with these accounts. PINs and passwords are stored as bcrypt hashes, never as plain text. New hashes use cost 12 (D-162). Pass it explicitly, for example BCrypt.Net.BCrypt.HashPassword(pin, 12), because BCrypt.Net-Next uses 11 when no cost is given. The hashes in sample_data.sql were regenerated at cost 12 to match.
+Keep the table scripts and the sample data in separate files, so `schema.sql` can be run on the real server without the test data. Port 3307 is used instead of the usual 3306, so it does not clash with a MySQL already installed on your computer.
 
-Account	Sign in with	Notes
-Daniel Finkle	PIN 111111	
-Thomas Anos	PIN 222222	
-Maria Lopez	PIN 333333	
-Grace Kim	PIN 444444	
-Ben Carter	PIN 555555	Deactivated, so sign-in should fail
-Sam Ortiz	PIN 666666	Has never signed in
-Master account	master@example.com, password master123	
+### Test logins
+
+The sample data comes with these accounts. PINs and passwords are stored as bcrypt hashes, never as plain text. New hashes use cost 12 (D-162). Pass it explicitly, for example `BCrypt.Net.BCrypt.HashPassword(pin, 12)`, because BCrypt.Net-Next uses 11 when no cost is given. The hashes in `sample_data.sql` were regenerated at cost 12 to match.
+
+| Account | Sign in with | Notes |
+|---|---|---|
+| Daniel Finkle | PIN 111111 | |
+| Thomas Anos | PIN 222222 | |
+| Maria Lopez | PIN 333333 | |
+| Grace Kim | PIN 444444 | |
+| Ben Carter | PIN 555555 | Deactivated, so sign-in should fail |
+| Sam Ortiz | PIN 666666 | Has never signed in |
+| Master account | master@example.com, password master123 | |
 
 These only exist on your own computer. The real server gets its own accounts.
 
-What the sample data covers
+### What the sample data covers
 
 The sample data has 20 boxes across 4 buildings and 9 categories, with all three fullness levels, shelf letters of 1 to 3 letters, and shelf levels 1 to 3. It includes boxes past the 180-day alert threshold, unracked boxes, soft-deleted boxes, a building and a category with no boxes (to test deleting them), and an audit log with an entry for every kind of change the ERD allows.
 
-HTTP now, HTTPS later
+## HTTP now, HTTPS later
 
-The API runs on plain HTTP while we develop on our own computers (decision D-136). Before the beta, the real server will use HTTPS through Nginx, which sits in front of the API on the server and handles the encryption. The API itself stays on HTTP behind Nginx, so do not add HTTPS redirects or certificates to this project. The Flutter app's address will change to an https:// address at that point.
+The API runs on plain HTTP while we develop on our own computers (decision D-136). Before the beta, the real server will use HTTPS through Nginx, which sits in front of the API on the server and handles the encryption. The API itself stays on HTTP behind Nginx, so **do not add HTTPS redirects or certificates to this project.** The Flutter app's address will change to an `https://` address at that point.
 
-Common problems
-Problem	Fix
-Specify a project or solution file	Add --project Imp.Api to the command, or run it inside Imp.Api/.
-NETSDK1226: Prune Package data not found (Arch Linux)	Install aspnet-runtime and aspnet-targeting-pack (see Setup).
-address already in use on port 5000 (Mac)	Turn off AirPlay Receiver in System Settings, General, AirDrop & Handoff.
-Flutter in Chrome shows a CORS error	Check the API is running in Development mode (dotnet run does this).
-Android app cannot reach the API	On the emulator, start the app with --dart-define=API_BASE_URL=http://10.0.2.2:5000. On a real device, see the address table above.
-Claude prompt logs
+## Common problems
 
-Every prompt sent to Claude Code in this repo is saved word for word, with a timestamp, in claude_logs/, with a folder for each person (named from your git user.name) and one markdown file per session, named by date and session. A hook does the logging: .claude/settings.json runs .claude/hooks/log_prompt.py each time a prompt is sent, so it needs Python 3 (python3 or python on your PATH). Commit the log files along with your other changes. Nobody edits or deletes them, Claude included, and Claude doesn't read them for context.
+| Problem | Fix |
+|---|---|
+| `Specify a project or solution file` | Add `--project Imp.Api` to the command, or run it inside `Imp.Api/`. |
+| `NETSDK1226: Prune Package data not found` (Arch Linux) | Install `aspnet-runtime` and `aspnet-targeting-pack` (see Setup). |
+| `address already in use` on port 5000 (Mac) | Turn off AirPlay Receiver in System Settings, General, AirDrop & Handoff. |
+| Flutter in Chrome shows a CORS error | Check the API is running in Development mode (`dotnet run` does this). |
+| Android app cannot reach the API | On the emulator, start the app with `--dart-define=API_BASE_URL=http://10.0.2.2:5000`. On a real device, see the address table above. |
 
-Writing style
+## Claude prompt logs
+
+Every prompt sent to Claude Code in this repo is saved word for word, with a timestamp, in `claude_logs/`, with a folder for each person (named from your git `user.name`) and one markdown file per session, named by date and session. A hook does the logging: `.claude/settings.json` runs `.claude/hooks/log_prompt.py` each time a prompt is sent, so it needs Python 3 (`python3` or `python` on your PATH). Commit the log files along with your other changes. Nobody edits or deletes them, Claude included, and Claude doesn't read them for context.
+
+## Writing style
 
 In comments, docs, and this README: no semicolons between list items, no em dashes, and write "tablet" rather than the device's brand name.

@@ -16,7 +16,7 @@ using Xunit;
 
 namespace Imp.Api.Tests;
 
-// Tests for POST and DELETE /api/categories (docs/api/categories.md): the name rules, the 409s, the
+// Tests for POST, PUT, and DELETE /api/categories (docs/api/categories.md): the name rules, the 409s, the
 // audit entries, and Master mode for delete. They call the controller directly with a session token's claims,
 // against the Docker database. If the database is not running they are skipped, like the other database tests.
 // GET /api/categories has its own tests in CategoriesControllerTests.
@@ -34,7 +34,7 @@ public class CategoriesWriteTests {
     private const string NameTaken = "A category with this name already exists. Choose another name.";
     private const string DoesNotExist = "This category doesn't exist.";
     private const string BoxesStillUseIt =
-        "These boxes still use this category. Move the active boxes to another category, and permanently delete or restore and move the deleted ones first.";
+        "Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently.";
     private const string TurnOnMasterModeFirst = "Turn on Master mode first.";
 
     // Setup
@@ -80,6 +80,10 @@ public class CategoriesWriteTests {
         // Builds the request the way the app sends it, so this works whether the request is a class or a record
         public static NewCategoryRequest NewRequest(string? name, string? symbol = null) =>
             JsonSerializer.Deserialize<NewCategoryRequest>(
+                JsonSerializer.Serialize(new { name, symbol }), JsonSerializerOptions.Web)!;
+
+        public static EditCategoryRequest EditRequest(string? name, string? symbol = null) =>
+            JsonSerializer.Deserialize<EditCategoryRequest>(
                 JsonSerializer.Serialize(new { name, symbol }), JsonSerializerOptions.Web)!;
 
         public Task SetMasterModeAsync(bool on) =>
@@ -138,10 +142,15 @@ public class CategoriesWriteTests {
             try {
                 if (_boxIds.Count > 0)
                     await Db.ExecuteAsync("DELETE FROM BOX WHERE id IN @ids", new { ids = _boxIds.ToArray() });
-                await Db.ExecuteAsync(
-                    "DELETE FROM BOX WHERE category_id IN (SELECT id FROM CATEGORY WHERE name LIKE @like)",
-                    new { like = Prefix + "%" });
-                await Db.ExecuteAsync("DELETE FROM CATEGORY WHERE name LIKE @like", new { like = Prefix + "%" });
+                // Find this test's categories with a plain read, then delete them by id. A DELETE ... WHERE name LIKE
+                // locks a range of the name index, which can catch another test's category while that test adds a
+                // box to it, and MySQL then stops one of them as a deadlock.
+                var categoryIds = (await Dapper.SqlMapper.QueryAsync<int>(
+                    Db.Connection, "SELECT id FROM CATEGORY WHERE name LIKE @like", new { like = Prefix + "%" })).ToArray();
+                if (categoryIds.Length > 0) {
+                    await Db.ExecuteAsync("DELETE FROM BOX WHERE category_id IN @ids", new { ids = categoryIds });
+                    await Db.ExecuteAsync("DELETE FROM CATEGORY WHERE id IN @ids", new { ids = categoryIds });
+                }
                 if (_buildingId is not null)
                     await Db.ExecuteAsync("DELETE FROM BUILDING WHERE id = @id", new { id = _buildingId });
             } catch {
@@ -165,6 +174,27 @@ public class CategoriesWriteTests {
     private static Task<ApiError> AddFailsAsync(CategoryScope s, string? name, string? symbol = null) =>
         Assert.ThrowsAsync<ApiError>(() =>
             s.Controller().AddCategory(CategoryScope.NewRequest(name, symbol), CancellationToken.None));
+
+    // What PUT returns on success
+    private static CategorySummary Saved(IActionResult result) =>
+        Assert.IsType<CategorySummary>(Assert.IsType<OkObjectResult>(result).Value);
+
+    private static async Task<CategorySummary> EditAsync(CategoryScope s, int id, string? name, string? symbol) =>
+        Saved(await s.Controller().EditCategory(id, CategoryScope.EditRequest(name, symbol), CancellationToken.None));
+
+    private static Task<ApiError> EditFailsAsync(CategoryScope s, int id, string? name, string? symbol = null) =>
+        Assert.ThrowsAsync<ApiError>(() =>
+            s.Controller().EditCategory(id, CategoryScope.EditRequest(name, symbol), CancellationToken.None));
+
+    // The changes in an EDITED entry's details, as (field, from, to)
+    private static List<(string Field, string? From, string? To)> Changes(string? details) {
+        Assert.NotNull(details);
+        using var doc = JsonDocument.Parse(details!);
+        return doc.RootElement.GetProperty("changes").EnumerateArray()
+            .Select(c => (c.GetProperty("field").GetString()!, c.GetProperty("from").GetString(),
+                c.GetProperty("to").GetString()))
+            .ToList();
+    }
 
     private static Task<ApiError> DeleteFailsAsync(CategoryScope s, int id) =>
         Assert.ThrowsAsync<ApiError>(() => s.Controller().DeleteCategory(id, CancellationToken.None));
@@ -574,6 +604,260 @@ public class CategoriesWriteTests {
         Assert.Null(typeof(CategoriesController).GetCustomAttribute<RequireMasterModeAttribute>());
         Assert.NotNull(typeof(CategoriesController).GetMethod(nameof(CategoriesController.DeleteCategory))!
             .GetCustomAttribute<RequireMasterModeAttribute>());
+    }
+
+    // PUT: editing a category
+
+    // A new name and symbol: 200 with the saved category, and the row is changed.
+    [DatabaseFact]
+    public async Task Edit_NameAndSymbol_Returns200AndSavesThem() {
+        await using var s = await CategoryScope.CreateAsync();
+        var id = await s.AddCategoryAsync(s.Name("Spring Decor"), "🌷");
+        var name = s.Name("Spring Decorations");
+
+        var category = await EditAsync(s, id, name, "🌼");
+
+        Assert.Equal(id, category.Id);
+        Assert.Equal(name, category.Name);
+        Assert.Equal("🌼", category.Symbol);
+        var row = await s.FindByIdAsync(id);
+        Assert.Equal(name, row!.Name);
+        Assert.Equal("🌼", row.Symbol);
+    }
+
+    // The body has only id, name and symbol, like POST.
+    [DatabaseFact]
+    public async Task Edit_ResponseHasNoBoxCounts() {
+        await using var s = await CategoryScope.CreateAsync();
+        var id = await s.AddCategoryAsync(s.Name("Plain"));
+
+        var category = await EditAsync(s, id, s.Name("Plainer"), null);
+
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(category, JsonSerializerOptions.Web));
+        Assert.Equal(new[] { "id", "name", "symbol" },
+            json.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray());
+    }
+
+    // A null or blank symbol removes the symbol.
+    [DatabaseTheory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Edit_NoSymbol_RemovesIt(string? symbol) {
+        await using var s = await CategoryScope.CreateAsync();
+        var name = s.Name("Coats");
+        var id = await s.AddCategoryAsync(name, "🧥");
+
+        var category = await EditAsync(s, id, name, symbol);
+
+        Assert.Null(category.Symbol);
+        Assert.Null((await s.FindByIdAsync(id))!.Symbol);
+    }
+
+    // Spaces around the name and the symbol are removed before they are saved.
+    [DatabaseFact]
+    public async Task Edit_TrimsTheNameAndTheSymbol() {
+        await using var s = await CategoryScope.CreateAsync();
+        var id = await s.AddCategoryAsync(s.Name("Before"));
+        var name = s.Name("After");
+
+        var category = await EditAsync(s, id, "  " + name + "  ", " 🌷 ");
+
+        Assert.Equal(name, category.Name);
+        Assert.Equal("🌷", category.Symbol);
+        Assert.Equal(name, (await s.FindByIdAsync(id))!.Name);
+    }
+
+    // The name rules are the same as POST's, with the same sentences, and nothing is saved.
+    [DatabaseTheory]
+    [InlineData(null, EnterAName)]
+    [InlineData("", EnterAName)]
+    [InlineData("   ", EnterAName)]
+    [InlineData("2024", NeedsALetter)]
+    [InlineData("#12 - 3", NeedsALetter)]
+    public async Task Edit_BadName_Returns400(string? name, string sentence) {
+        await using var s = await CategoryScope.CreateAsync();
+        var original = s.Name("Original");
+        var id = await s.AddCategoryAsync(original);
+
+        var error = await EditFailsAsync(s, id, name);
+
+        Assert.Equal(400, error.StatusCode);
+        Assert.Equal(sentence, error.Message);
+        Assert.Equal(original, (await s.FindByIdAsync(id))!.Name);
+    }
+
+    // 100 characters is the most a name can have, so 101 is refused.
+    [DatabaseFact]
+    public async Task Edit_NameOf101Characters_Returns400() {
+        await using var s = await CategoryScope.CreateAsync();
+        var id = await s.AddCategoryAsync(s.Name("Short"));
+
+        Assert.Equal(NameTooLong, (await EditFailsAsync(s, id, s.Name(length: 101))).Message);
+        Assert.Equal(s.Name(length: 100), (await EditAsync(s, id, s.Name(length: 100), null)).Name);
+    }
+
+    // A symbol over 16 characters is refused.
+    [DatabaseFact]
+    public async Task Edit_SymbolOf17Characters_Returns400() {
+        await using var s = await CategoryScope.CreateAsync();
+        var name = s.Name("Coats");
+        var id = await s.AddCategoryAsync(name, "🧥");
+
+        var error = await EditFailsAsync(s, id, name, new string('x', 17));
+
+        Assert.Equal(400, error.StatusCode);
+        Assert.Equal(OneEmoji, error.Message);
+        Assert.Equal("🧥", (await s.FindByIdAsync(id))!.Symbol);
+    }
+
+    // An id with no category is a 404.
+    [DatabaseFact]
+    public async Task Edit_MissingCategory_Returns404() {
+        await using var s = await CategoryScope.CreateAsync();
+        var id = await s.AddCategoryAsync(s.Name("Gone"));
+        await s.Db.ExecuteAsync("DELETE FROM CATEGORY WHERE id = @id", new { id });
+
+        var error = await EditFailsAsync(s, id, s.Name("Back"));
+
+        Assert.Equal(404, error.StatusCode);
+        Assert.Equal(DoesNotExist, error.Message);
+    }
+
+    // Another category's name, in any capitals, is a 409, and nothing changes.
+    [DatabaseTheory]
+    [InlineData("same")]
+    [InlineData("upper")]
+    [InlineData("lower")]
+    public async Task Edit_NameOfAnotherCategory_Returns409(string which) {
+        await using var s = await CategoryScope.CreateAsync();
+        var taken = s.Name("Coats");
+        await s.AddCategoryAsync(taken);
+        var original = s.Name("Jackets");
+        var id = await s.AddCategoryAsync(original);
+        var name = which switch { "upper" => taken.ToUpperInvariant(), "lower" => taken.ToLowerInvariant(), _ => taken };
+
+        var error = await EditFailsAsync(s, id, name);
+
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal(NameTaken, error.Message);
+        Assert.Equal(original, (await s.FindByIdAsync(id))!.Name);
+    }
+
+    // A category may keep its own name while its symbol changes.
+    [DatabaseFact]
+    public async Task Edit_KeepsItsOwnName_Works() {
+        await using var s = await CategoryScope.CreateAsync();
+        var name = s.Name("Coats");
+        var id = await s.AddCategoryAsync(name, "🧥");
+
+        var category = await EditAsync(s, id, name, "🧣");
+
+        Assert.Equal(name, category.Name);
+        Assert.Equal("🧣", category.Symbol);
+    }
+
+    // Changing only the capitals of its own name is not a clash with itself, and counts as a change.
+    [DatabaseFact]
+    public async Task Edit_ChangesOnlyCapitals_SavesAndLogsIt() {
+        await using var s = await CategoryScope.CreateAsync();
+        var name = s.Name("winter coats");
+        var id = await s.AddCategoryAsync(name);
+        var upper = name.ToUpperInvariant();
+
+        Assert.Equal(upper, (await EditAsync(s, id, upper, null)).Name);
+        Assert.Equal(upper, (await s.FindByIdAsync(id))!.Name);
+        Assert.Equal(new[] { ("name", (string?)name, (string?)upper) }, Changes(Assert.Single(await s.Db.RowsAsync()).Details));
+    }
+
+    // PUT: the audit entry
+
+    // One CATEGORY EDITED entry, labeled with the new name, listing both changes from old to new (D-196).
+    [DatabaseFact]
+    public async Task Edit_WritesOneEditedEntryWithTheChanges() {
+        await using var s = await CategoryScope.CreateAsync();
+        var oldName = s.Name("Spring Decor");
+        var id = await s.AddCategoryAsync(oldName, "🌷");
+        var newName = s.Name("Spring Decorations");
+
+        await EditAsync(s, id, newName, null);
+
+        var row = Assert.Single(await s.Db.RowsAsync());
+        Assert.Equal("EDITED", row.ActionType);
+        Assert.Equal("CATEGORY", row.TargetType);
+        Assert.Equal(id, row.TargetId);
+        Assert.Equal(newName, row.TargetLabel);
+        Assert.Equal(s.Db.EmployeeId, row.EmployeeId);
+        Assert.Equal(s.Db.DeviceId, row.DeviceId);
+        Assert.False(row.IsElevated);
+        Assert.Equal(new[] { ("name", (string?)oldName, (string?)newName), ("symbol", "🌷", null) }, Changes(row.Details));
+    }
+
+    // Only the fields that changed are listed.
+    [DatabaseFact]
+    public async Task Edit_OnlyTheSymbol_ListsOnlyTheSymbol() {
+        await using var s = await CategoryScope.CreateAsync();
+        var name = s.Name("Coats");
+        var id = await s.AddCategoryAsync(name);
+
+        await EditAsync(s, id, name, "🧥");
+
+        Assert.Equal(new[] { ("symbol", (string?)null, (string?)"🧥") }, Changes(Assert.Single(await s.Db.RowsAsync()).Details));
+    }
+
+    // A save that changes nothing comes back as it was and writes no entry.
+    [DatabaseFact]
+    public async Task Edit_NothingChanged_WritesNoEntry() {
+        await using var s = await CategoryScope.CreateAsync();
+        var name = s.Name("Coats");
+        var id = await s.AddCategoryAsync(name, "🧥");
+
+        var category = await EditAsync(s, id, " " + name + " ", "🧥");
+
+        Assert.Equal(name, category.Name);
+        Assert.Equal("🧥", category.Symbol);
+        Assert.Empty(await s.Db.RowsAsync());
+    }
+
+    // A 400, 404, or 409 writes no entry.
+    [DatabaseFact]
+    public async Task Edit_Refused_WritesNoAuditEntry() {
+        await using var s = await CategoryScope.CreateAsync();
+        var taken = s.Name("Taken");
+        await s.AddCategoryAsync(taken);
+        var id = await s.AddCategoryAsync(s.Name("Mine"));
+
+        await EditFailsAsync(s, id, "");           // 400
+        await EditFailsAsync(s, id, taken);        // 409
+        await EditFailsAsync(s, int.MaxValue, s.Name("Nobody"));  // 404
+
+        Assert.Empty(await s.Db.RowsAsync());
+    }
+
+    // Any employee can edit, and the entry records whether Master mode was on for the tablet.
+    [DatabaseTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Edit_AnyEmployee_RecordsMasterModeInTheEntry(bool masterMode) {
+        await using var s = await CategoryScope.CreateAsync();
+        await s.SetMasterModeAsync(masterMode);
+        var id = await s.AddCategoryAsync(s.Name("Before"));
+
+        await EditAsync(s, id, s.Name("After"), null);
+
+        Assert.Equal(masterMode, Assert.Single(await s.Db.RowsAsync()).IsElevated);
+    }
+
+    // Boxes keep the category's id, so they show the new name at once.
+    [DatabaseFact]
+    public async Task Edit_BoxesKeepTheCategory() {
+        await using var s = await CategoryScope.CreateAsync();
+        var id = await s.AddCategoryAsync(s.Name("Before"));
+        var box = await s.AddBoxAsync(id);
+
+        await EditAsync(s, id, s.Name("After"), null);
+
+        Assert.Equal(id, await s.Db.ScalarAsync<int>("SELECT category_id FROM BOX WHERE id = @box", new { box }));
     }
 
     // DELETE: Master mode

@@ -55,4 +55,3 @@ public class Box {
         return id == null ? null : new EmployeeSummary { Id = id.Value, Name = name ?? "" };
     }
 }
-

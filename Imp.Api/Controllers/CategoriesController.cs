@@ -197,7 +197,7 @@ public class CategoriesController : ControllerBase {
         ))).ToList();
 
         if (boxes.Count > 0)
-            throw ApiError.Conflict("These boxes still use this category. Move the active boxes to another category, and permanently delete or restore and move the deleted ones first.", details: new { boxes });
+            throw ApiError.Conflict("Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently.", details: new { boxes });
 
         await connection.ExecuteAsync(new CommandDefinition(
             """
