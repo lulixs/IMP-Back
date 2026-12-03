@@ -87,8 +87,17 @@ builder.Services.AddOpenApi(options => {
     });
 });
 
-builder.Services.AddCors(o => o.AddPolicy("Dev", p =>  
-    p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+// Which web pages may call the API from a browser (CORS). Only the app running in Chrome needs this: the Android app
+// is not a web page. Development allows any page. Everywhere else, only the addresses in Cors:AllowedOrigins, which the
+// live server sets as Cors__AllowedOrigins__0, Cors__AllowedOrigins__1, and so on. With none set, no web page is allowed.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => {
+    o.AddPolicy("Dev", p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+    // Sign-in sends its tokens in the Authorization header, not in cookies, so credentials stay off.
+    o.AddPolicy("Web", p => p.WithOrigins(allowedOrigins)
+        .WithHeaders("Authorization", "Content-Type")
+        .WithMethods("GET", "POST", "PUT", "DELETE"));
+});
 
 var app = builder.Build();
 
@@ -150,8 +159,9 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "IMP API"));
-    app.UseCors("Dev");
 }
+
+app.UseCors(app.Environment.IsDevelopment() ? "Dev" : "Web");
 
 app.UseAuthentication();
 app.UseAuthorization();
