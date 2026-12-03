@@ -2,7 +2,7 @@
 
 The backend for IMP (Inventory Management Platform). It is a web API built with ASP.NET Core on .NET 10. The Flutter app ([IMP-Front](https://github.com/lulixs/IMP-Front)) calls it over HTTP and gets JSON back.
 
-**Status:** early. The working endpoints are `GET /api/health`, `GET /api/health/database`, `GET /api/dashboard` (the first endpoint that reads real data), first-time setup (`GET /api/setup/status` and `POST /api/setup`), tablet setup (`POST /api/devices` and `POST /api/devices/renew`), employee sign-in and sign-out (`GET /api/employees/active`, `POST /api/sessions`, and `DELETE /api/sessions/current`), Master mode on and off (`POST /api/master-mode` and `DELETE /api/master-mode`), box search, one box, and creating, saving, and soft-deleting a box (`GET /api/boxes`, `GET /api/boxes/{id}`, `POST /api/boxes`, `PUT /api/boxes/{id}`, and `DELETE /api/boxes/{id}`), the category and building lists with their box counts (`GET /api/categories` and `GET /api/buildings`), and adding and removing buildings (`POST /api/buildings` and `DELETE /api/buildings/{id}`, Master mode only). The dashboard's JSON shape is in [docs/api/dashboard.md](docs/api/dashboard.md), and it takes the session token (D-164). Everything in [docs/api/auth.md](docs/api/auth.md) is built, including sign-in tokens. `[RequireMasterMode]` is built, and adding and removing buildings are the first endpoints to use it (see [Endpoints that need Master mode](#endpoints-that-need-master-mode)). The MySQL database runs in Docker (see [Database setup](#database-setup)), and the API connects to it (see [Database connection](#database-connection)). Contracts written but not built yet: adding, editing, and deleting categories, employee accounts, deleted items, the audit log, alerts, settings, and Signed-in Devices (all in [docs/api/](docs/api/)). The shared error format in [docs/api/README.md](docs/api/README.md) is built (see [Errors and logging](#errors-and-logging)), including the optional `details` field (`ApiError.Conflict` takes it). `DELETE /api/buildings/{id}` is the first endpoint to send `details`: a blocked delete (409) lists the boxes in the way, and the category delete will do the same. The audit log helper (`AuditLog.WriteAsync`) is built: it checks each action and target pair against the ERD and writes the entry inside the caller's transaction. Every entry's `details` uses the shape in the Audit details section of [docs/api/boxes.md](docs/api/boxes.md), and the sample audit rows match it. `POST /api/setup` is the first endpoint to use it.
+**Status:** early. The working endpoints are `GET /api/health`, `GET /api/health/database`, `GET /api/dashboard` (the first endpoint that reads real data), first-time setup (`GET /api/setup/status` and `POST /api/setup`), tablet setup (`POST /api/devices` and `POST /api/devices/renew`), employee sign-in and sign-out (`GET /api/employees/active`, `POST /api/sessions`, and `DELETE /api/sessions/current`), Master mode on and off (`POST /api/master-mode` and `DELETE /api/master-mode`), box search, one box, and creating, saving, and soft-deleting a box (`GET /api/boxes`, `GET /api/boxes/{id}`, `POST /api/boxes`, `PUT /api/boxes/{id}`, and `DELETE /api/boxes/{id}`), the category and building lists with their box counts (`GET /api/categories` and `GET /api/buildings`), adding and removing buildings (`POST /api/buildings` and `DELETE /api/buildings/{id}`, Master mode only), and adding, editing, and deleting categories (`POST /api/categories`, `PUT /api/categories/{id}`, and `DELETE /api/categories/{id}`, the delete Master mode only). The dashboard's JSON shape is in [docs/api/dashboard.md](docs/api/dashboard.md), and it takes the session token (D-164). Everything in [docs/api/auth.md](docs/api/auth.md) is built, including sign-in tokens. `[RequireMasterMode]` is built, and adding and removing buildings are the first endpoints to use it (see [Endpoints that need Master mode](#endpoints-that-need-master-mode)). The MySQL database runs in Docker (see [Database setup](#database-setup)), and the API connects to it (see [Database connection](#database-connection)). Contracts written but not built yet: employee accounts, deleted items, the audit log, alerts, settings, and Signed-in Devices (all in [docs/api/](docs/api/)). The shared error format in [docs/api/README.md](docs/api/README.md) is built (see [Errors and logging](#errors-and-logging)), including the optional `details` field (`ApiError.Conflict` takes it). `DELETE /api/buildings/{id}` is the first endpoint to send `details`: a blocked delete (409) lists the boxes in the way, and `DELETE /api/categories/{id}` does the same. The audit log helper (`AuditLog.WriteAsync`) is built: it checks each action and target pair against the ERD and writes the entry inside the caller's transaction. Every entry's `details` uses the shape in the Audit details section of [docs/api/boxes.md](docs/api/boxes.md), and the sample audit rows match it. `POST /api/setup` is the first endpoint to use it.
 
 ## Who does what
 
@@ -86,7 +86,7 @@ IMP-Back/
 │   │   ├── MasterModeController.cs   POST /api/master-mode (turn on) and DELETE /api/master-mode (turn off)
 │   │   ├── DashboardController.cs    GET /api/dashboard
 │   │   ├── BoxController.cs          GET /api/boxes (search), GET /api/boxes/{id} (one box), POST /api/boxes (create), PUT /api/boxes/{id} (save), and DELETE /api/boxes/{id} (soft delete)
-│   │   ├── CategoriesController.cs   GET /api/categories
+│   │   ├── CategoriesController.cs   GET /api/categories (list), POST /api/categories (add), PUT /api/categories/{id} (edit), and DELETE /api/categories/{id} (delete, Master mode only)
 │   │   └── BuildingsController.cs    GET /api/buildings
 │   ├── Data/                         database access code
 │   │   ├── AuditLog.cs               writes one AUDIT_LOG entry, refusing pairs the ERD doesn't allow
@@ -103,10 +103,11 @@ IMP-Back/
 │   │   ├── AuditEntry.cs             one audit log entry, passed to AuditLog.WriteAsync
 │   │   ├── AuthRequests.cs           request bodies for setup, tablet setup, renew, sign-in, and Master mode
 │   │   ├── BoxRequests.cs            request bodies for POST /api/boxes and PUT /api/boxes/{id}
+│   │   ├── CategoryRequests.cs       request bodies for POST /api/categories and PUT /api/categories/{id}
 │   │   ├── EmployeeSummary.cs        one employee's id and name, for the sign-in screen and inside a box
 │   │   ├── Box.cs                    a box in the JSON shape from boxes.md, built from a BoxSummary
-│   │   ├── BoxSummary.cs             one flat row from the box query, one property per column
-│   │   ├── CategorySummary.cs        a category's id, name, and symbol, inside a box
+│   │   ├── BoxSummary.cs             one flat row from the box query, one property per column, and the box id and deleted flag listed in a building or category delete's 409
+│   │   ├── CategorySummary.cs        a category's id, name, and symbol, inside a box and as the reply to adding or editing a category
 │   │   ├── CategoryListItem.cs       a category with its active and deleted box counts, for GET /api/categories
 │   │   ├── BuildingSummary.cs        a building's id and name, inside a box
 │   │   ├── BuildingListItem.cs       a building with its active and deleted box counts, for GET /api/buildings
@@ -140,6 +141,7 @@ IMP-Back/
     ├── BoxSaveTests.cs               PUT /api/boxes/{id}: 404s, the 409, rack and unrack, and each audit entry's details (needs the database)
     ├── BoxDeleteTests.cs             DELETE /api/boxes/{id}: the four delete columns, the 404s, and its audit entry (needs the database)
     ├── CategoriesControllerTests.cs  GET /api/categories, including the box counts (needs the database)
+    ├── CategoriesWriteTests.cs       POST, PUT, and DELETE /api/categories: the name rules, the 409s, the audit entries, and Master mode for delete (needs the database)
     ├── BuildingsControllerTests.cs   GET /api/buildings, including the box counts (needs the database)
     ├── TestDatabase.cs               gives each database test its own employee, tablet, and cleanup
     ├── TestSetup.cs                  runs before any test: turns on the same Dapper setting as Program.cs
@@ -156,7 +158,7 @@ From the repo folder:
 dotnet test
 ```
 
-This builds both projects and runs every test in `Imp.Api.Tests/`. Start the database first (see [Database setup](#database-setup)): the audit log tests write to it. If it isn't running, those tests are skipped with a message, not failed, so check the skipped count before a pull request. They are safe to run against your sample data. Each test makes its own employee and tablet with random names and removes everything it added. To run only one class, add a filter, for example `dotnet test --filter PasswordHasherTests`.
+This builds both projects and runs every test in `Imp.Api.Tests/`. Start the database first (see [Database setup](#database-setup)): the audit log tests write to it. If it isn't running, those tests are skipped with a message, not failed, so check the skipped count before a pull request. They are safe to run against your sample data. Each test makes its own employee and tablet with random names and removes everything it added. To run only one class, add a filter, for example `dotnet test --filter PasswordHasherTests`. Test classes run at the same time and share the `CATEGORY` table, so a test that adds categories gives them a random name prefix and counts only its own rows.
 
 The Master mode tests need a Master account in the database, from the sample data or from first-time setup. They read its email from the database and use a fake password check, so they work whichever one you have. If neither exists, they fail with a message saying so.
 
@@ -193,6 +195,7 @@ var box = await connection.QuerySingleOrDefaultAsync<BoxSummary>(new CommandDefi
 - Plain reads (GET endpoints) don't lock and never wait.
 - When the query joins other tables, add `OF` with the alias of the table being changed (`FOR UPDATE OF b`), so the joined rows (a category, a building) aren't locked too.
 - `PUT /api/boxes/{id}` and `DELETE /api/boxes/{id}` in `BoxController.cs` do this. Their simultaneous-request tests in `BoxSaveTests.cs` and `BoxDeleteTests.cs` fail if the lock is removed.
+- `PUT /api/categories/{id}` and `DELETE /api/categories/{id}` in `CategoriesController.cs` lock the category row the same way. During a delete, no box can be added to the category until it finishes, so the check for boxes still using it can't go stale.
 - If the endpoint sets `last_updated_at` and a later save compares it (D-174), set it with `GREATEST(UTC_TIMESTAMP(), COALESCE(last_updated_at + INTERVAL 1 SECOND, UTC_TIMESTAMP()))`, as `PUT /api/boxes/{id}` and `DELETE /api/boxes/{id}` do. The column holds whole seconds, so plain `UTC_TIMESTAMP()` could give two saves in the same second the same value, and the second would slip past the 409 check (D-212).
 - The app-visible result is in the contract, for example Two tablets at once in [docs/api/boxes.md](docs/api/boxes.md).
 
@@ -210,6 +213,7 @@ public async Task<IActionResult> Remove(int id, CancellationToken ct) { ... }
 - If Master mode is off, the request stops with 403 and "Turn on Master mode first." (from [docs/api/README.md](docs/api/README.md)), and the endpoint never runs.
 - It needs the session token, so the controller must also have `[Authorize(Policy = AuthPolicies.Session)]`. Without it, every request is refused with `sessionEnded`.
 - The endpoint's contract should list the 403 under its errors.
+- `CategoriesWriteTests.cs` sends `DELETE /api/categories/{id}` through the attribute on that method, so removing the attribute fails a test.
 
 ## Errors and logging
 
@@ -223,7 +227,7 @@ To report a problem the caller should know about, throw an `ApiError` (`Imp.Api/
 throw ApiError.NotFound("This box doesn't exist.");                                  // 404
 throw ApiError.BadRequest("Enter a shelf level from 1 to 3.");                       // 400
 throw ApiError.Unauthorized("Your session has ended. Sign in again.", "sessionEnded"); // 401 with a code
-throw ApiError.Conflict("These boxes still use this category. ...",
+throw ApiError.Conflict("Boxes still use this category. ...",
     details: new { boxes = blocking });                                              // 409 with details
 throw new ApiError(422, "...");                                                      // any other status
 ```
