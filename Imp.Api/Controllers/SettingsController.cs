@@ -16,12 +16,12 @@ namespace Imp.Api.Controllers;
 [Authorize(Policy = AuthPolicies.Session)]
 public class SettingsController : ControllerBase {
     // The limits and sentences from settings.md, in the order they are checked.
-    public const int MaxAlertThresholdDays = 3650;
+    public const int MaxAlertThresholdDays = 365;
     public const int MaxIdleTimeoutMinutes = 60;
     public const int MaxSessionTokenHours = 24;
     public const int MaxDeviceTokenDays = 365;
 
-    public const string AlertThresholdError = "The alert threshold must be 1 to 3650 days.";
+    public const string AlertThresholdError = "The alert threshold must be 1 to 365 days.";
     public const string IdleTimeoutError = "Idle sign-out must be 1 to 60 minutes.";
     public const string SessionHoursError = "Session length must be 1 to 24 hours.";
     public const string DeviceDaysError = "Tablet sign-in must be 1 to 365 days.";

@@ -12,7 +12,7 @@ All four values are stored on the Master account row (`MASTER_ACCOUNT.alert_thre
 
 | Field | Type | Meaning |
 |---|---|---|
-| `alertThresholdDays` | int | The number of days a racked box can stay in storage, counted from its `rackedSince`, before it raises a storage alert (D-131). 1 to 3650 (D-208). Default 180 |
+| `alertThresholdDays` | int | The number of days a racked box can stay in storage, counted from its `rackedSince`, before it raises a storage alert (D-131). 1 to 365. Default 180 |
 | `idleTimeoutMinutes` | int | How long a tablet can go untouched before the employee is signed out and the tablet returns to the PIN screen (D-152). 1 to 60. Default 5 |
 | `sessionTokenHours` | int | How long a session token lasts after an employee signs in, before they have to sign in again. 1 to 24. Default 12 |
 | `deviceTokenDays` | int | How long a tablet stays approved after it is set up or signed back in, before the Master account has to sign it back in. 1 to 365. Default 90 |
@@ -69,7 +69,7 @@ Master mode is checked first. Then the fields are checked in this order, and the
 | Status | When | `error` |
 |---|---|---|
 | 403 | Master mode is off | Turn on Master mode first. |
-| 400 | `alertThresholdDays` is missing or not 1 to 3650 | The alert threshold must be 1 to 3650 days. |
+| 400 | `alertThresholdDays` is missing or not 1 to 365 | The alert threshold must be 1 to 365 days. |
 | 400 | `idleTimeoutMinutes` is missing or not 1 to 60 | Idle sign-out must be 1 to 60 minutes. |
 | 400 | `sessionTokenHours` is missing or not 1 to 24 | Session length must be 1 to 24 hours. |
 | 400 | `deviceTokenDays` is missing or not 1 to 365 | Tablet sign-in must be 1 to 365 days. |

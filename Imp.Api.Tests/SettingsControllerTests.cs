@@ -40,7 +40,7 @@ public class SettingsControllerTests {
     [Theory]
     [InlineData(null, 5, 12, 90, SettingsController.AlertThresholdError)]
     [InlineData(0, 5, 12, 90, SettingsController.AlertThresholdError)]
-    [InlineData(3651, 5, 12, 90, SettingsController.AlertThresholdError)]
+    [InlineData(366, 5, 12, 90, SettingsController.AlertThresholdError)]
     [InlineData(180, null, 12, 90, SettingsController.IdleTimeoutError)]
     [InlineData(180, 0, 12, 90, SettingsController.IdleTimeoutError)]
     [InlineData(180, 61, 12, 90, SettingsController.IdleTimeoutError)]
@@ -61,7 +61,7 @@ public class SettingsControllerTests {
 
     [Theory]
     [InlineData(1, 1, 1, 1)]
-    [InlineData(3650, 60, 24, 365)]
+    [InlineData(365, 60, 24, 365)]
     public void Validate_AcceptsTheEndsOfEachRange(int alert, int idle, int hours, int days) {
         var settings = SettingsController.Validate(Request(alert, idle, hours, days));
 
