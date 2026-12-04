@@ -2,7 +2,7 @@
 
 The backend for IMP (Inventory Management Platform). It is a web API built with ASP.NET Core on .NET 10. The Flutter app ([IMP-Front](https://github.com/lulixs/IMP-Front)) calls it over HTTP and gets JSON back.
 
-**Status:** early. The working endpoints are `GET /api/health`, `GET /api/health/database`, `GET /api/dashboard` (the first endpoint that reads real data), first-time setup (`GET /api/setup/status` and `POST /api/setup`), tablet setup (`POST /api/devices` and `POST /api/devices/renew`), employee sign-in and sign-out (`GET /api/employees/active`, `POST /api/sessions`, and `DELETE /api/sessions/current`), Master mode on and off (`POST /api/master-mode` and `DELETE /api/master-mode`), box search, one box, and creating, saving, and soft-deleting a box (`GET /api/boxes`, `GET /api/boxes/{id}`, `POST /api/boxes`, `PUT /api/boxes/{id}`, and `DELETE /api/boxes/{id}`), the category and building lists with their box counts (`GET /api/categories` and `GET /api/buildings`), adding and removing buildings (`POST /api/buildings` and `DELETE /api/buildings/{id}`, Master mode only), and adding, editing, and deleting categories (`POST /api/categories`, `PUT /api/categories/{id}`, and `DELETE /api/categories/{id}`, the delete Master mode only). The dashboard's JSON shape is in [docs/api/dashboard.md](docs/api/dashboard.md), and it takes the session token (D-164). Everything in [docs/api/auth.md](docs/api/auth.md) is built, including sign-in tokens. `[RequireMasterMode]` is built, and adding and removing buildings are the first endpoints to use it (see [Endpoints that need Master mode](#endpoints-that-need-master-mode)). The MySQL database runs in Docker (see [Database setup](#database-setup)), and the API connects to it (see [Database connection](#database-connection)). Contracts written but not built yet: employee accounts, deleted items, the audit log, alerts, settings, and Signed-in Devices (all in [docs/api/](docs/api/)). The shared error format in [docs/api/README.md](docs/api/README.md) is built (see [Errors and logging](#errors-and-logging)), including the optional `details` field (`ApiError.Conflict` takes it). `DELETE /api/buildings/{id}` is the first endpoint to send `details`: a blocked delete (409) lists the boxes in the way, and `DELETE /api/categories/{id}` does the same. The audit log helper (`AuditLog.WriteAsync`) is built: it checks each action and target pair against the ERD and writes the entry inside the caller's transaction. Every entry's `details` uses the shape in the Audit details section of [docs/api/boxes.md](docs/api/boxes.md), and the sample audit rows match it. `POST /api/setup` is the first endpoint to use it.
+**Status:** early. The working endpoints are `GET /api/health`, `GET /api/health/database`, `GET /api/dashboard` (the first endpoint that reads real data), first-time setup (`GET /api/setup/status` and `POST /api/setup`), tablet setup (`POST /api/devices` and `POST /api/devices/renew`), employee sign-in and sign-out (`GET /api/employees/active`, `POST /api/sessions`, and `DELETE /api/sessions/current`), Master mode on and off (`POST /api/master-mode` and `DELETE /api/master-mode`), box search, one box, and creating, saving, and soft-deleting a box (`GET /api/boxes`, `GET /api/boxes/{id}`, `POST /api/boxes`, `PUT /api/boxes/{id}`, and `DELETE /api/boxes/{id}`), the category and building lists with their box counts (`GET /api/categories` and `GET /api/buildings`), adding and removing buildings (`POST /api/buildings` and `DELETE /api/buildings/{id}`, Master mode only), adding, editing, and deleting categories (`POST /api/categories`, `PUT /api/categories/{id}`, and `DELETE /api/categories/{id}`, the delete Master mode only), the store settings (`GET /api/settings` and `PUT /api/settings`, the change Master mode only), and each employee's own preferences (`GET /api/preferences` and `PUT /api/preferences`). The dashboard's JSON shape is in [docs/api/dashboard.md](docs/api/dashboard.md), and it takes the session token (D-164). Everything in [docs/api/auth.md](docs/api/auth.md) is built, including sign-in tokens. `[RequireMasterMode]` is built, and adding and removing buildings are the first endpoints to use it (see [Endpoints that need Master mode](#endpoints-that-need-master-mode)). The MySQL database runs in Docker (see [Database setup](#database-setup)), and the API connects to it (see [Database connection](#database-connection)). Contracts written but not built yet: employee accounts, deleted items, the audit log, alerts, and Signed-in Devices (all in [docs/api/](docs/api/)). The shared error format in [docs/api/README.md](docs/api/README.md) is built (see [Errors and logging](#errors-and-logging)), including the optional `details` field (`ApiError.Conflict` takes it). `DELETE /api/buildings/{id}` is the first endpoint to send `details`: a blocked delete (409) lists the boxes in the way, and `DELETE /api/categories/{id}` does the same. The audit log helper (`AuditLog.WriteAsync`) is built: it checks each action and target pair against the ERD and writes the entry inside the caller's transaction. Every entry's `details` uses the shape in the Audit details section of [docs/api/boxes.md](docs/api/boxes.md), and the sample audit rows match it. `POST /api/setup` is the first endpoint to use it.
 
 ## Who does what
 
@@ -74,7 +74,8 @@ IMP-Back/
 │   ├── dashboard.md                  GET /api/dashboard
 │   ├── deleted-items.md              listing, restoring, and permanently deleting soft-deleted boxes
 │   ├── devices.md                    the Signed-in Devices list
-│   └── settings.md                   the alert threshold and idle sign-out
+│   ├── preferences.md                each employee's own theme and box number style
+│   └── settings.md                   the alert threshold, idle sign-out, and how long tokens last
 ├── Imp.Api/                          the web API project
 │   ├── Program.cs                    startup: registers services and sets up request handling
 │   ├── Controllers/                  one class per area, each method handles one URL
@@ -87,13 +88,15 @@ IMP-Back/
 │   │   ├── DashboardController.cs    GET /api/dashboard
 │   │   ├── BoxController.cs          GET /api/boxes (search), GET /api/boxes/{id} (one box), POST /api/boxes (create), PUT /api/boxes/{id} (save), and DELETE /api/boxes/{id} (soft delete)
 │   │   ├── CategoriesController.cs   GET /api/categories (list), POST /api/categories (add), PUT /api/categories/{id} (edit), and DELETE /api/categories/{id} (delete, Master mode only)
-│   │   └── BuildingsController.cs    GET /api/buildings (list), POST /api/buildings (add), and DELETE /api/buildings/{id} (remove), the last two Master mode only
+│   │   ├── BuildingsController.cs    GET /api/buildings (list), POST /api/buildings (add), and DELETE /api/buildings/{id} (remove), the last two Master mode only
+│   │   ├── SettingsController.cs     GET /api/settings (anyone) and PUT /api/settings (Master mode)
+│   │   └── PreferencesController.cs  GET /api/preferences and PUT /api/preferences (the signed-in employee's own)
 │   ├── Data/                         database access code
 │   │   ├── AuditLog.cs               writes one AUDIT_LOG entry, refusing pairs the ERD doesn't allow
 │   │   ├── AuditAction.cs            the nine audit actions, named as in schema.sql
 │   │   ├── AuditTarget.cs            the five audit targets, named as in schema.sql
 │   │   ├── IDbConnectionFactory.cs   what controllers ask for to get a database connection
-│   │   ├── MasterAccount.cs          whether the store is set up, and checking the Master email and password
+│   │   ├── MasterAccount.cs          whether the store is set up, checking the Master email and password, and the token lengths
 │   │   ├── MySqlConnectionFactory.cs reads the connection string and opens MySQL connections
 │   │   └── StoreClock.cs             today's date in the store's time zone (Eastern)
 │   ├── Errors/
@@ -104,6 +107,9 @@ IMP-Back/
 │   │   ├── AuthRequests.cs           request bodies for setup, tablet setup, renew, sign-in, and Master mode
 │   │   ├── BoxRequests.cs            request bodies for POST /api/boxes and PUT /api/boxes/{id}
 │   │   ├── CategoryRequests.cs       request bodies for POST /api/categories and PUT /api/categories/{id}
+│   │   ├── SettingsRequests.cs       request bodies for PUT /api/settings and PUT /api/preferences
+│   │   ├── StoreSettings.cs          the four store settings, for GET and PUT /api/settings
+│   │   ├── Preferences.cs            one employee's theme and box number style
 │   │   ├── EmployeeSummary.cs        one employee's id and name, for the sign-in screen and inside a box
 │   │   ├── Box.cs                    a box in the JSON shape from boxes.md, built from a BoxSummary
 │   │   ├── BoxSummary.cs             one flat row from the box query, one property per column, and the box id and deleted flag listed in a building or category delete's 409
@@ -115,7 +121,7 @@ IMP-Back/
 │   ├── Security/                     PIN and password hashing, and sign-in tokens
 │   │   ├── IPasswordHasher.cs        what controllers ask for to hash and check a PIN
 │   │   ├── BcryptPasswordHasher.cs   hashes with bcrypt at cost 12 and checks PINs against stored hashes
-│   │   ├── TokenService.cs           makes the device token (90 days) and session token (12 hours)
+│   │   ├── TokenService.cs           makes the device token and session token (90 days and 12 hours unless Settings says otherwise)
 │   │   ├── TokenClaims.cs            the names inside a token, and the Device and Session policies
 │   │   ├── TokenEvents.cs            checks each token against the database and writes the 401 reply
 │   │   ├── AuthErrors.cs             the four token error codes and their sentences from auth.md
@@ -144,6 +150,8 @@ IMP-Back/
     ├── CategoriesWriteTests.cs       POST, PUT, and DELETE /api/categories: the name rules, the 409s, the audit entries, and Master mode for delete (needs the database)
     ├── BuildingsControllerTests.cs   GET /api/buildings, including the box counts (needs the database)
     ├── BuildingsWritesTests.cs       POST and DELETE /api/buildings: the name rules, the 409s, and the audit entries (needs the database)
+    ├── SettingsControllerTests.cs    the settings limits, and GET and PUT /api/settings with its audit entry (partly needs the database)
+    ├── PreferencesControllerTests.cs the preference values, and GET and PUT /api/preferences (partly needs the database)
     ├── TestDatabase.cs               gives each database test its own employee, tablet, and cleanup
     ├── TestSetup.cs                  runs before any test: turns on the same Dapper setting as Program.cs
     ├── Support/ErdRules.cs           the ERD's table of allowed audit pairs, for the tests
