@@ -87,7 +87,7 @@ IMP-Back/
 │   │   ├── DashboardController.cs    GET /api/dashboard
 │   │   ├── BoxController.cs          GET /api/boxes (search), GET /api/boxes/{id} (one box), POST /api/boxes (create), PUT /api/boxes/{id} (save), and DELETE /api/boxes/{id} (soft delete)
 │   │   ├── CategoriesController.cs   GET /api/categories (list), POST /api/categories (add), PUT /api/categories/{id} (edit), and DELETE /api/categories/{id} (delete, Master mode only)
-│   │   └── BuildingsController.cs    GET /api/buildings
+│   │   └── BuildingsController.cs    GET /api/buildings (list), POST /api/buildings (add), and DELETE /api/buildings/{id} (remove), the last two Master mode only
 │   ├── Data/                         database access code
 │   │   ├── AuditLog.cs               writes one AUDIT_LOG entry, refusing pairs the ERD doesn't allow
 │   │   ├── AuditAction.cs            the nine audit actions, named as in schema.sql
@@ -143,6 +143,7 @@ IMP-Back/
     ├── CategoriesControllerTests.cs  GET /api/categories, including the box counts (needs the database)
     ├── CategoriesWriteTests.cs       POST, PUT, and DELETE /api/categories: the name rules, the 409s, the audit entries, and Master mode for delete (needs the database)
     ├── BuildingsControllerTests.cs   GET /api/buildings, including the box counts (needs the database)
+    ├── BuildingsWritesTests.cs       POST and DELETE /api/buildings: the name rules, the 409s, and the audit entries (needs the database)
     ├── TestDatabase.cs               gives each database test its own employee, tablet, and cleanup
     ├── TestSetup.cs                  runs before any test: turns on the same Dapper setting as Program.cs
     ├── Support/ErdRules.cs           the ERD's table of allowed audit pairs, for the tests
