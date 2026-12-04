@@ -8,7 +8,7 @@ using MySqlConnector;
 
 namespace Imp.Api.Controllers;
 
-// Setting up another tablet, and signing a tablet back in after its 90 days, from docs/api/auth.md.
+// Setting up another tablet, and signing a tablet back in after its approval ends (90 days by default), from docs/api/auth.md.
 [ApiController]
 [Route("api/devices")]
 public class DevicesController : ControllerBase {
@@ -77,8 +77,10 @@ public class DevicesController : ControllerBase {
             deviceId = existing.Id;
         }
 
+        var lifetimes = await MasterAccount.ReadTokenLifetimesAsync(connection, ct);
+
         return StatusCode(StatusCodes.Status201Created, new {
-            deviceToken = tokens.CreateDeviceToken(deviceId),
+            deviceToken = tokens.CreateDeviceToken(deviceId, lifetimes.Device),
             device = new { id = deviceId, name = tabletName },
         });
     }
@@ -113,7 +115,8 @@ public class DevicesController : ControllerBase {
             "UPDATE DEVICE SET last_activity_at = UTC_TIMESTAMP() WHERE id = @deviceId",
             new { deviceId }, cancellationToken: ct));
 
-        return Ok(new { deviceToken = tokens.CreateDeviceToken(deviceId.Value) });
+        var lifetimes = await MasterAccount.ReadTokenLifetimesAsync(connection, ct);
+        return Ok(new { deviceToken = tokens.CreateDeviceToken(deviceId.Value, lifetimes.Device) });
     }
 
     // The token from "Authorization: Bearer <token>", or null if there isn't one.

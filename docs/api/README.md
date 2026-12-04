@@ -14,7 +14,8 @@ Each file in this folder is the contract for one area of the API: the exact JSON
 | [dashboard.md](dashboard.md) | `GET /api/dashboard` |
 | [deleted-items.md](deleted-items.md) | Listing, restoring, and permanently deleting soft-deleted boxes (Master mode) |
 | [devices.md](devices.md) | The Signed-in Devices list (Master mode) |
-| [settings.md](settings.md) | Reading the alert threshold and idle sign-out, and changing them (Master mode) |
+| [preferences.md](preferences.md) | Each employee's own theme and box number style |
+| [settings.md](settings.md) | Reading the alert threshold, idle sign-out, and token lengths, and changing them (Master mode) |
 
 This file holds the rules every contract shares. The health checks (`GET /api/health` and `GET /api/health/database`) are developer tools the app doesn't call, so they're documented in the repo README instead, and their 503 reply isn't in the error shape below.
 

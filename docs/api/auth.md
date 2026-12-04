@@ -8,8 +8,8 @@ The app holds two tokens, both JWTs signed by the server (D-163). Nothing about 
 
 | Token | Issued by | Lasts | Holds (for Server) |
 |---|---|---|---|
-| Device token | `POST /api/setup`, `POST /api/devices`, `POST /api/devices/renew` | 90 days (D-147) | `kind: "device"`, `deviceId`, `iat`, `exp` |
-| Session token | `POST /api/setup`, `POST /api/sessions` | 12 hours (D-147) | `kind: "session"`, `sub` (the employee id), `deviceId`, `iat`, `exp` |
+| Device token | `POST /api/setup`, `POST /api/devices`, `POST /api/devices/renew` | `deviceTokenDays` from [settings.md](settings.md), 90 days by default (D-147) | `kind: "device"`, `deviceId`, `iat`, `exp` |
+| Session token | `POST /api/setup`, `POST /api/sessions` | `sessionTokenHours` from [settings.md](settings.md), 12 hours by default (D-147) | `kind: "session"`, `sub` (the employee id), `deviceId`, `iat`, `exp` |
 
 A decoded session token, for example:
 
@@ -17,7 +17,7 @@ A decoded session token, for example:
 { "kind": "session", "sub": "1", "deviceId": 3, "iat": 1794200000, "exp": 1794243200 }
 ```
 
-`iat` and `exp` are seconds since January 1, 1970. `kind` stops one token from being used in place of the other. Master mode is not in any token. It can change during a session, so it lives in `DEVICE.is_elevated` (D-128). The 90 and 12 are placeholders until Thrift on Purpose confirms them (deferred item 4).
+`iat` and `exp` are seconds since January 1, 1970. `kind` stops one token from being used in place of the other. Master mode is not in any token. It can change during a session, so it lives in `DEVICE.is_elevated` (D-128). Master mode can change both lengths on the Settings page. A new length applies to tokens made after the change, and tokens already handed out keep their `exp`. The defaults of 90 and 12 are placeholders until Thrift on Purpose confirms them (deferred item 4).
 
 Each request carries one token, as `Authorization: Bearer <token>` (D-164):
 

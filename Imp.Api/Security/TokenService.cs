@@ -8,9 +8,12 @@ namespace Imp.Api.Security;
 
 // Makes the two tokens from docs/api/auth.md (D-163). Both are JWTs signed with Jwt:Secret,
 // and nothing about them is stored in the database.
-//   Device token:  kind "device", deviceId, iat, exp. Lasts 90 days.
-//   Session token: kind "session", sub (the employee id), deviceId, iat, exp. Lasts 12 hours.
-// The 90 days and 12 hours are placeholders until Thrift on Purpose confirms them (D-147).
+//   Device token:  kind "device", deviceId, iat, exp. Lasts MASTER_ACCOUNT.device_token_days (90 by default).
+//   Session token: kind "session", sub (the employee id), deviceId, iat, exp. Lasts MASTER_ACCOUNT.session_token_hours
+//   (12 by default).
+// Master mode changes both lengths on the Settings page (docs/api/settings.md). Controllers read them with
+// MasterAccount.ReadTokenLifetimesAsync and pass them in. The defaults below match schema.sql's defaults, and are
+// placeholders until Thrift on Purpose confirms them (D-147).
 public sealed class TokenService {
     public static readonly TimeSpan DeviceTokenLifetime = TimeSpan.FromDays(90);
     public static readonly TimeSpan SessionTokenLifetime = TimeSpan.FromHours(12);
@@ -58,16 +61,18 @@ public sealed class TokenService {
     }
 
     // Sent to a tablet by POST /api/setup, POST /api/devices, and POST /api/devices/renew.
-    public string CreateDeviceToken(int deviceId) {
-        return Create(DeviceTokenLifetime, new Dictionary<string, object> {
+    // lifetime is the store's setting. Null uses the default of 90 days.
+    public string CreateDeviceToken(int deviceId, TimeSpan? lifetime = null) {
+        return Create(lifetime ?? DeviceTokenLifetime, new Dictionary<string, object> {
             [TokenClaims.Kind] = TokenClaims.DeviceKind,
             [TokenClaims.DeviceId] = deviceId,
         });
     }
 
     // Sent by POST /api/setup and POST /api/sessions when an employee signs in on a tablet.
-    public string CreateSessionToken(int employeeId, int deviceId) {
-        return Create(SessionTokenLifetime, new Dictionary<string, object> {
+    // lifetime is the store's setting. Null uses the default of 12 hours.
+    public string CreateSessionToken(int employeeId, int deviceId, TimeSpan? lifetime = null) {
+        return Create(lifetime ?? SessionTokenLifetime, new Dictionary<string, object> {
             [TokenClaims.Kind] = TokenClaims.SessionKind,
             // JWTs keep sub as a string, for example "sub": "1" (auth.md).
             [TokenClaims.EmployeeId] = employeeId.ToString(CultureInfo.InvariantCulture),

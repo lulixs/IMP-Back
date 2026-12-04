@@ -6,7 +6,9 @@ CREATE TABLE if not exists EMPLOYEE_ACCOUNT (
     name VARCHAR(100) NOT NULL UNIQUE,
     pin_hash VARCHAR(255) NOT NULL,
     is_activated BOOLEAN NOT NULL DEFAULT TRUE,
-    last_sign_in_at DATETIME NULL
+    last_sign_in_at DATETIME NULL,
+    theme ENUM ('CORE', 'RIFT', 'NORD') NOT NULL DEFAULT 'CORE',
+    box_number_format ENUM ('SHORT', 'PADDED') NOT NULL DEFAULT 'SHORT'
 );
 
 CREATE TABLE if not exists MASTER_ACCOUNT(
@@ -14,8 +16,10 @@ CREATE TABLE if not exists MASTER_ACCOUNT(
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     two_factor_secret VARCHAR(255) NULL,
-    alert_threshold_days SMALLINT NOT NULL DEFAULT 180 CHECK (alert_threshold_days >= 1),
-    idle_timeout_minutes SMALLINT NOT NULL DEFAULT 10 CHECK (idle_timeout_minutes >= 1)
+    alert_threshold_days SMALLINT NOT NULL DEFAULT 180 CHECK (alert_threshold_days BETWEEN 1 AND 3650),
+    idle_timeout_minutes SMALLINT NOT NULL DEFAULT 5 CHECK (idle_timeout_minutes BETWEEN 1 AND 60),
+    session_token_hours SMALLINT NOT NULL DEFAULT 12 CHECK (session_token_hours BETWEEN 1 AND 24),
+    device_token_days SMALLINT NOT NULL DEFAULT 90 CHECK (device_token_days BETWEEN 1 AND 365)
 );
 
 CREATE TABLE if not exists DEVICE(
