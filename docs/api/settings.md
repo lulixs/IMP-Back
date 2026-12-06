@@ -17,13 +17,13 @@ All four values are stored on the Master account row (`MASTER_ACCOUNT.alert_thre
 | `sessionTokenHours` | int | How long a session token lasts after an employee signs in, before they have to sign in again. 1 to 24. Default 12 |
 | `deviceTokenDays` | int | How long a tablet stays approved after it is set up or signed back in, before the Master account has to sign it back in. 1 to 365. Default 90 |
 
-The defaults are placeholders until Thrift on Purpose chooses the numbers (deferred item 4).
+Thrift on Purpose chose the 180-day alert threshold (D-222). The other three defaults are placeholders until Thrift on Purpose chooses the numbers (deferred item 4).
 
 ---
 
 ## GET /api/settings
 
-The current settings. Any signed-in employee can call it (D-208), because every tablet needs `idleTimeoutMinutes` to run its idle timer, and the Settings page shows all four values to everyone, read-only while Master mode is off. The app calls it after sign-in and when the Settings page opens.
+The current settings. Any signed-in employee can call it (D-208), because every tablet needs `idleTimeoutMinutes` to run its idle timer, and the Settings page shows all four values to everyone, read-only while Master mode is off. Today the app calls it when the Settings page opens. Once the idle timer is built, it will also call it after sign-in.
 
 ### Success: 200
 

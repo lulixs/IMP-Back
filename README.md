@@ -58,7 +58,7 @@ IMP-Back/
 ├── claude_logs/                      prompts sent to Claude Code, written only by the hook
 ├── db/                               the MySQL database, run with Docker
 │   ├── docker-compose.yml            how Docker runs MySQL (port 3307, login imp / imp)
-│   ├── schema.sql                    creates the tables, from ERD v2.6
+│   ├── schema.sql                    creates the tables, from ERD v2.7
 │   ├── sample_data.sql               test data for your computer only
 │   ├── clear_data.sql                empties every table, to test first-time setup
 │   └── DOCKER_GUIDE.md               step-by-step Docker help for Windows
@@ -106,6 +106,7 @@ IMP-Back/
 │   │   ├── AuditEntry.cs             one audit log entry, passed to AuditLog.WriteAsync
 │   │   ├── AuthRequests.cs           request bodies for setup, tablet setup, renew, sign-in, and Master mode
 │   │   ├── BoxRequests.cs            request bodies for POST /api/boxes and PUT /api/boxes/{id}
+│   │   ├── BuildingRequests.cs       request body for POST /api/buildings
 │   │   ├── CategoryRequests.cs       request bodies for POST /api/categories and PUT /api/categories/{id}
 │   │   ├── SettingsRequests.cs       request bodies for PUT /api/settings and PUT /api/preferences
 │   │   ├── StoreSettings.cs          the four store settings, for GET and PUT /api/settings
@@ -404,7 +405,7 @@ The `.sql` files only run when the database is empty. After pulling changes to `
 
 | File | What it does | Runs on |
 |---|---|---|
-| `schema.sql` | Creates the `IMP` database and its 7 tables, following ERD v2.6 | Your computer and the real server |
+| `schema.sql` | Creates the `IMP` database and its 7 tables, following ERD v2.7 | Your computer and the real server |
 | `sample_data.sql` | Clears the tables and fills them with test data | Your computer only, never the real server |
 | `clear_data.sql` | Empties every table (the same lines as the top of `sample_data.sql`), so the API starts at first-time setup | Your computer only, never the real server |
 | `docker-compose.yml` | Runs MySQL 8.0 on port 3307 and loads `schema.sql` and `sample_data.sql` on first start | Your computer only |

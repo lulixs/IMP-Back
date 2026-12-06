@@ -94,7 +94,7 @@ The server, in one transaction:
 - deletes the `BUILDING` row
 - writes one audit entry: BUILDING PERMANENTLY_DELETED, with the building's name as the label and null `details`
 
-The foreign key on `BOX.building_id` is the last guard: if a box is moved in between the check and the delete, the delete fails and the server answers with the 409 below.
+The server locks the building's row (`SELECT ... FOR UPDATE`) before it counts the boxes, so no box can be moved into the building between the check and the delete: a save that moves a box there waits until the delete finishes, then fails because the building is gone. The foreign key on `BOX.building_id` stays as a backstop.
 
 ### Errors
 

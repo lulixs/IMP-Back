@@ -135,7 +135,7 @@ The server, in one transaction:
 - deletes the `CATEGORY` row
 - writes one audit entry: CATEGORY PERMANENTLY_DELETED, with the category's name as the label and null `details`
 
-The foreign key on `BOX.category_id` is the last guard: if a box is added between the check and the delete, the delete fails and the server answers with the 409 below.
+The server locks the category's row (`SELECT ... FOR UPDATE`) before it counts the boxes, so no box can be given this category between the check and the delete: a save that uses it waits until the delete finishes, then fails because the category is gone. The foreign key on `BOX.category_id` stays as a backstop.
 
 ### Errors
 

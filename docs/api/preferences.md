@@ -19,7 +19,7 @@ Both values are stored on the employee's row (`EMPLOYEE_ACCOUNT.theme` and `box_
 
 ## GET /api/preferences
 
-The signed-in employee's preferences. The app calls it after sign-in, and on start-up when it opens the dashboard with a saved session, so the theme is right before the first page shows.
+The signed-in employee's preferences. The app calls it after sign-in, and on start-up with a saved session, before it opens the dashboard, so the theme is right before the first page shows.
 
 ### Success: 200
 
