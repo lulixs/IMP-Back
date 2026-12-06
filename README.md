@@ -95,6 +95,7 @@ IMP-Back/
 │   │   ├── AuditLog.cs               writes one AUDIT_LOG entry, refusing pairs the ERD doesn't allow
 │   │   ├── AuditAction.cs            the nine audit actions, named as in schema.sql
 │   │   ├── AuditTarget.cs            the five audit targets, named as in schema.sql
+│   │   ├── BoxQuery.cs               the one query that builds the full box shape, shared by every endpoint that returns boxes
 │   │   ├── IDbConnectionFactory.cs   what controllers ask for to get a database connection
 │   │   ├── MasterAccount.cs          whether the store is set up, checking the Master email and password, and the token lengths
 │   │   ├── MySqlConnectionFactory.cs reads the connection string and opens MySQL connections
