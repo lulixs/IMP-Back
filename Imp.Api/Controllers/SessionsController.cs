@@ -61,8 +61,11 @@ public class SessionsController : ControllerBase {
             new { employeeId }, transaction, cancellationToken: ct));
         await transaction.CommitAsync(ct);
 
+        // The session lasts as long as the Settings page says, read now so a change applies to the next sign-in.
+        var lifetimes = await MasterAccount.ReadTokenLifetimesAsync(connection, ct);
+
         return Ok(new {
-            sessionToken = tokens.CreateSessionToken(employeeId, deviceId),
+            sessionToken = tokens.CreateSessionToken(employeeId, deviceId, lifetimes.Session),
             employee = new { id = employee.Id, name = employee.Name },
         });
     }

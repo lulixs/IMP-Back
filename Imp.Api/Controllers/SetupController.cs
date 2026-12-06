@@ -108,6 +108,7 @@ public class SetupController : ControllerBase {
 
         await transaction.CommitAsync(ct);
 
+        // The Master row was just made with schema.sql's default token lengths, which are TokenService's defaults.
         return StatusCode(StatusCodes.Status201Created, new {
             deviceToken = tokens.CreateDeviceToken(deviceId),
             sessionToken = tokens.CreateSessionToken(employeeId, deviceId),

@@ -4,7 +4,7 @@ Endpoints for the Account Management page (wireframes 10a and 10b): listing, add
 
 Only the Master account manages employees (Story_18). Every employee has the same access (D-015). Accounts are deactivated, never deleted, so the audit log always has a name to show.
 
-The alert threshold and idle sign-out cards on the same page belong to the settings contract, which is a next goal (D-189). Until it is built, the page shows the placeholders, 180 days and 10 minutes.
+The alert threshold, idle sign-out, and token lengths are on the Settings page instead, in the settings contract ([settings.md](settings.md)).
 
 ## The employee
 

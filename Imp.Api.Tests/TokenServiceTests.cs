@@ -94,6 +94,21 @@ public class TokenServiceTests {
         Assert.Equal(TimeSpan.FromHours(12), jwt.ValidTo - jwt.IssuedAt);
     }
 
+    // The Settings page can change both lengths (docs/api/settings.md). Controllers pass the store's values in.
+    [Fact]
+    public void DeviceToken_LastsTheLengthPassedIn() {
+        var jwt = new JsonWebToken(_tokens.CreateDeviceToken(5, TimeSpan.FromDays(30)));
+
+        Assert.Equal(TimeSpan.FromDays(30), jwt.ValidTo - jwt.IssuedAt);
+    }
+
+    [Fact]
+    public void SessionToken_LastsTheLengthPassedIn() {
+        var jwt = new JsonWebToken(_tokens.CreateSessionToken(7, 5, TimeSpan.FromHours(3)));
+
+        Assert.Equal(TimeSpan.FromHours(3), jwt.ValidTo - jwt.IssuedAt);
+    }
+
     // A session token made 13 hours ago has expired.
     [Fact]
     public async Task SessionToken_After12Hours_IsRefusedAsExpired() {

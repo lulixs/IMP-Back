@@ -30,8 +30,25 @@ public static class MasterAccount {
         return passwordMatches && emailMatches;
     }
 
+    // How long new device and session tokens last, from the Settings page (docs/api/settings.md).
+    // Before first-time setup there is no row, so the defaults are used.
+    public static async Task<TokenLifetimes> ReadTokenLifetimesAsync(DbConnection connection, CancellationToken ct) {
+        var row = await connection.QuerySingleOrDefaultAsync<LifetimeRow>(new CommandDefinition(
+            "SELECT device_token_days, session_token_hours FROM MASTER_ACCOUNT WHERE id = 1", cancellationToken: ct));
+        if (row is null) return new TokenLifetimes(TokenService.DeviceTokenLifetime, TokenService.SessionTokenLifetime);
+        return new TokenLifetimes(TimeSpan.FromDays(row.DeviceTokenDays), TimeSpan.FromHours(row.SessionTokenHours));
+    }
+
+    internal sealed class LifetimeRow {
+        public int DeviceTokenDays { get; set; }
+        public int SessionTokenHours { get; set; }
+    }
+
     internal sealed class Credentials {
         public string Email { get; set; } = "";
         public string PasswordHash { get; set; } = "";
     }
 }
+
+// The two token lengths read by MasterAccount.ReadTokenLifetimesAsync.
+public sealed record TokenLifetimes(TimeSpan Device, TimeSpan Session);
