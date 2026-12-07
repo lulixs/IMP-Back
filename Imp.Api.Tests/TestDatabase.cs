@@ -217,22 +217,35 @@ public sealed class TestDatabase : IAsyncDisposable {
             try { await connection.DisposeAsync(); } catch { /* already closed */ }
         }
 
-        // Then remove what this test created, children before parents.
-        try {
-            await using var cleanup = await _factory.OpenConnectionAsync();
-            var employees = _employeeIds.ToArray();
-            var devices = _deviceIds.ToArray();
-            if (employees.Length > 0 || devices.Length > 0) {
-                await cleanup.ExecuteAsync(
-                    "DELETE FROM AUDIT_LOG WHERE employee_id IN @employees OR device_id IN @devices",
-                    new { employees, devices });
+        // Then remove what this test created, children before parents. Tests run in parallel, so two cleanups can
+        // deadlock on AUDIT_LOG, and MySQL then cancels one of them. That one is tried again, or its employee would
+        // be left behind, still activated, in the sign-in list.
+        for (var attempt = 1; ; attempt++) {
+            try {
+                await RemoveCreatedRowsAsync();
+                return;
+            } catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.LockDeadlock && attempt < 5) {
+                await Task.Delay(50 * attempt);
+            } catch {
+                // Best effort. Rows have random names, so a leftover never collides with another test.
+                return;
             }
-            if (devices.Length > 0)
-                await cleanup.ExecuteAsync("DELETE FROM DEVICE WHERE id IN @devices", new { devices });
-            if (employees.Length > 0)
-                await cleanup.ExecuteAsync("DELETE FROM EMPLOYEE_ACCOUNT WHERE id IN @employees", new { employees });
-        } catch {
-            // Best effort. Rows have random names, so a leftover never collides with another test.
         }
+    }
+
+    private async Task RemoveCreatedRowsAsync() {
+        await using var cleanup = await _factory.OpenConnectionAsync();
+        var employees = _employeeIds.ToArray();
+        var devices = _deviceIds.ToArray();
+        // Two deletes, not one with OR: each uses its own index and locks only this test's rows. With OR, MySQL
+        // scanned the whole table and locked every row, which is what made parallel cleanups deadlock.
+        if (employees.Length > 0)
+            await cleanup.ExecuteAsync("DELETE FROM AUDIT_LOG WHERE employee_id IN @employees", new { employees });
+        if (devices.Length > 0)
+            await cleanup.ExecuteAsync("DELETE FROM AUDIT_LOG WHERE device_id IN @devices", new { devices });
+        if (devices.Length > 0)
+            await cleanup.ExecuteAsync("DELETE FROM DEVICE WHERE id IN @devices", new { devices });
+        if (employees.Length > 0)
+            await cleanup.ExecuteAsync("DELETE FROM EMPLOYEE_ACCOUNT WHERE id IN @employees", new { employees });
     }
 }
