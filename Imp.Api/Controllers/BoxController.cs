@@ -20,25 +20,6 @@ public class BoxController : ControllerBase
 {
     private readonly IDbConnectionFactory db;
 
-    private const string boxStructureQuery = """
-        SELECT 
-            b.*, 
-            c.name as cat_name, c.symbol as cat_symbol,
-            bu.name as building_name,
-            cb.name as created_by_name,
-            ub.name as last_updated_by_name,
-            db.name as deleted_by_name,
-            DATEDIFF(@today, b.racked_since) as days_stored,
-            b.is_racked AND (DATEDIFF(@today, b.racked_since) >= m.alert_threshold_days) as stored_too_long 
-        FROM BOX as b
-            JOIN CATEGORY as c ON b.category_id = c.id
-            JOIN BUILDING as bu ON b.building_id = bu.id
-            JOIN EMPLOYEE_ACCOUNT as cb ON b.created_by = cb.id
-            LEFT JOIN EMPLOYEE_ACCOUNT as ub ON b.last_updated_by = ub.id
-            LEFT JOIN EMPLOYEE_ACCOUNT as db ON b.deleted_by = db.id
-            CROSS JOIN MASTER_ACCOUNT as m
-    """;
-
     public BoxController(IDbConnectionFactory db) {
         this.db = db;
     }
@@ -49,7 +30,7 @@ public class BoxController : ControllerBase
     public async Task<IActionResult> GetBox(int id, CancellationToken ct) {
         await using var connection = await db.OpenConnectionAsync(ct);
 
-        var box = await LoadBoxAsync(connection, id, ct);
+        var box = await BoxQuery.LoadAsync(connection, id, ct);
 
         if (box == null) throw ApiError.NotFound("This box doesn't exist.");
         return Ok(box);
@@ -61,7 +42,7 @@ public class BoxController : ControllerBase
         [FromQuery] string? categoryId, [FromQuery] string? racked, 
         [FromQuery] string? sort, CancellationToken ct) {
         
-        string boxStructureListQuery = boxStructureQuery + " WHERE b.deleted_at IS NULL";
+        string boxStructureListQuery = BoxQuery.Select + " WHERE b.deleted_at IS NULL";
         
         string? catSearch = search;
         string? idPrefix = search;
@@ -165,7 +146,7 @@ public class BoxController : ControllerBase
         await transaction.CommitAsync(ct);
 
         // 201 + Location header
-        return CreatedAtAction(nameof(GetBox), new { id = boxId }, (await LoadBoxAsync(connection, boxId, ct))!);
+        return CreatedAtAction(nameof(GetBox), new { id = boxId }, (await BoxQuery.LoadAsync(connection, boxId, ct))!);
     }
 
     // PUT /api/boxes/{id}. saves every field, incl. rack/unrack (D-170)
@@ -249,7 +230,7 @@ public class BoxController : ControllerBase
         // nothing changed: no write, lastUpdatedAt kept
         if (!reRack && !unrack && editedChanges.Count == 0) {
             await transaction.RollbackAsync(ct);
-            return Ok((await LoadBoxAsync(connection, id, ct))!);
+            return Ok((await BoxQuery.LoadAsync(connection, id, ct))!);
         }
 
         // lastUpdatedAt always moves forward, at least 1s, so same-second saves still differ (409 check)
@@ -289,7 +270,7 @@ public class BoxController : ControllerBase
 
         await transaction.CommitAsync(ct);
 
-        return Ok((await LoadBoxAsync(connection, id, ct))!);
+        return Ok((await BoxQuery.LoadAsync(connection, id, ct))!);
     }
 
     // DELETE /api/boxes/{id}. soft delete, any employee
@@ -401,11 +382,4 @@ public class BoxController : ControllerBase
             int deviceId, CancellationToken ct) =>
         connection.ExecuteScalarAsync<bool>(new CommandDefinition(
             "SELECT is_elevated FROM DEVICE WHERE id = @deviceId", new { deviceId }, transaction, cancellationToken: ct));
-
-    // full box shape. null = no box. ! where it was just written
-    private static async Task<Box?> LoadBoxAsync(DbConnection connection, int id, CancellationToken ct) {
-        var row = await connection.QuerySingleOrDefaultAsync<BoxSummary>(new CommandDefinition(
-            boxStructureQuery + " WHERE b.id = @id", new { id, today = StoreClock.Today() }, cancellationToken: ct));
-        return row == null ? null : Box.FromRow(row);
-    }
 }

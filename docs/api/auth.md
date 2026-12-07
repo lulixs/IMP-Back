@@ -38,11 +38,11 @@ Errors use the shared format in [README.md](README.md) (D-165). Each endpoint be
 | 401 | The tablet was removed (`DEVICE.removed_at` is set) | This tablet was removed. Set it up again. | `deviceRemoved` | Clear both tokens and open the start page, which opens tablet setup, or first-time setup if `GET /api/setup/status` says the store isn't set up (D-213) |
 | 401 | Session token missing, not valid, or expired, the tablet no longer names this employee (signed out, Switch user, idle sign-out, or someone else signed in), or the employee is deactivated | You've been signed out. Sign in again. | `sessionEnded` | Clear the session token and open employee sign-in |
 
-On a request with a session token, the server checks, in order: the signature and `exp`, that the tablet isn't removed, that `DEVICE.active_employee_id` equals `sub`, and that the employee is activated. A session token never gets `deviceExpired`. The 90-day approval is checked at sign-in (D-164).
+On a request with a session token, the server checks, in order: the signature and `exp`, that the tablet isn't removed, that `DEVICE.active_employee_id` equals `sub`, and that the employee is activated. A session token never gets `deviceExpired`. The tablet's approval (`deviceTokenDays`, 90 days by default) is checked at sign-in (D-164).
 
 Every request with a valid token sets `DEVICE.last_activity_at` to now.
 
-None of these endpoints write audit entries. Sign-ins and tablet setup are not logged (ERD v2.6, D-142), except the first employee's ADDED entry from `POST /api/setup` (D-118).
+None of these endpoints write audit entries. Sign-ins and tablet setup are not logged (ERD v2.7, D-142), except the first employee's ADDED entry from `POST /api/setup` (D-118).
 
 ---
 
@@ -173,7 +173,7 @@ The server creates a `DEVICE` row with no employee signed in and Master mode off
 
 ## POST /api/devices/renew
 
-Signs a tablet back in after its 90-day approval ends, with the Master email and password (D-167). Used by the Master sign-in screen in sign-back-in mode, which the app opens on a `deviceExpired` error.
+Signs a tablet back in after its approval ends (`deviceTokenDays` from [settings.md](settings.md), 90 days by default), with the Master email and password (D-167). Used by the Master sign-in screen in sign-back-in mode, which the app opens on a `deviceExpired` error.
 
 **Token:** the device token, expired or not. For this endpoint only, the server checks the signature but not `exp`.
 
@@ -196,7 +196,7 @@ Signs a tablet back in after its 90-day approval ends, with the Master email and
 
 | Field | Type | Meaning |
 |---|---|---|
-| `deviceToken` | string | Replaces the old one. A new 90 days for the same tablet. The app then opens employee sign-in |
+| `deviceToken` | string | Replaces the old one. A new `deviceTokenDays` (90 by default) for the same tablet. The app then opens employee sign-in |
 
 Nothing changes in the database apart from `last_activity_at`.
 

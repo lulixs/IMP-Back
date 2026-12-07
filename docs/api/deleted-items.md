@@ -32,7 +32,7 @@ The restored box, in the box shape, with `deletedAt` and `deletedBy` null.
 
 The server, in one transaction:
 
-- sets `deleted_at` and `deleted_by` to null, and sets `last_updated_at` to now and `last_updated_by` from the session token, since a restore is a change, as a soft delete is (D-176, D-201)
+- sets `deleted_at` and `deleted_by` to null, and sets `last_updated_at` to now (or to one second after its previous value, if that is later, as every box save does, D-212) and `last_updated_by` from the session token, since a restore is a change, as a soft delete is (D-176, D-201)
 - writes one audit entry: BOX RESTORED, with the label `#6602` and null `details`
 
 ### Errors
