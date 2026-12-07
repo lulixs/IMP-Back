@@ -24,7 +24,7 @@ Every box stored too long, oldest first.
 | `alertThresholdDays` | int | The threshold in days, for the page's subtitle ("6 boxes stored longer than the 180-day alert threshold") |
 | `boxes` | array | Every box with `storedTooLong` true, in the box shape from [boxes.md](boxes.md), oldest `rackedSince` first, with the box number breaking ties. Empty if there are none |
 
-The badge shows the number of boxes. It is refreshed when the dashboard or the Alerts page opens, and keeps that number until the next refresh. The Alerts page takes it from this endpoint. The dashboard takes it from the sum of its categories' `storedTooLong` counts ([dashboard.md](dashboard.md)), which count the same boxes by the same rule, so it needs no second request. There is no separate count endpoint (D-203).
+The badge shows the number of boxes. It is refreshed when the dashboard or the Alerts page opens, and on the tablet that saves a new alert threshold on the Settings page, as soon as the save succeeds (D-235). It keeps that number until the next refresh. The Alerts page and the Settings page take it from this endpoint. The dashboard takes it from the sum of its categories' `storedTooLong` counts ([dashboard.md](dashboard.md)), which count the same boxes by the same rule, so it needs no second request. There is no separate count endpoint (D-203).
 
 ### Errors
 

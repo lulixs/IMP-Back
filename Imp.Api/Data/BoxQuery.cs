@@ -5,7 +5,7 @@ using Imp.Api.Models;
 namespace Imp.Api.Data;
 
 // The one query that builds the full box shape in docs/api/boxes.md, shared by every endpoint that returns boxes
-// (boxes and alerts now, deleted items next). Callers add their own WHERE and ORDER BY after Select, and pass
+// (boxes, deleted items, and alerts). Callers add their own WHERE and ORDER BY after Select, and pass
 // @today as StoreClock.Today(), which days_stored and stored_too_long count from.
 public static class BoxQuery {
     public const string Select = """
