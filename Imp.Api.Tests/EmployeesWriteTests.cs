@@ -154,11 +154,16 @@ public class EmployeesWriteTests {
                 // Tablets point at employees, so they go first
                 if (_deviceIds.Count > 0)
                     await Db.ExecuteAsync("DELETE FROM DEVICE WHERE id IN @ids", new { ids = _deviceIds.ToArray() });
-                await Db.ExecuteAsync(
-                    "UPDATE DEVICE SET active_employee_id = NULL WHERE active_employee_id IN " +
-                    "(SELECT id FROM EMPLOYEE_ACCOUNT WHERE name LIKE @like)",
-                    new { like = Prefix + "%" });
-                await Db.ExecuteAsync("DELETE FROM EMPLOYEE_ACCOUNT WHERE name LIKE @like", new { like = Prefix + "%" });
+                // Find this test's employees with a plain read, then change and delete them by id. A DELETE or UPDATE
+                // ... WHERE name LIKE locks every employee row it looks at, which can catch another test's employee
+                // while that test adds a box, and MySQL then stops one of them as a deadlock (as in CategoriesWriteTests).
+                var employeeIds = (await Dapper.SqlMapper.QueryAsync<int>(
+                    Db.Connection, "SELECT id FROM EMPLOYEE_ACCOUNT WHERE name LIKE @like", new { like = Prefix + "%" })).ToArray();
+                if (employeeIds.Length > 0) {
+                    await Db.ExecuteAsync(
+                        "UPDATE DEVICE SET active_employee_id = NULL WHERE active_employee_id IN @ids", new { ids = employeeIds });
+                    await Db.ExecuteAsync("DELETE FROM EMPLOYEE_ACCOUNT WHERE id IN @ids", new { ids = employeeIds });
+                }
             } catch {
                 // Best effort. Names are random, so a leftover never collides with another test.
             }
