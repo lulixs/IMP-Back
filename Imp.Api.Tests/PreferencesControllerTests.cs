@@ -54,7 +54,7 @@ public class PreferencesControllerTests {
 
         var preferences = Value(await ControllerFor(db.EmployeeId, db.DeviceId).Get(CancellationToken.None));
 
-        Assert.Equal(new Preferences("core", "short"), preferences);
+        Assert.Equal(new Preferences("rift", "short"), preferences);
     }
 
     [DatabaseFact]
@@ -68,7 +68,7 @@ public class PreferencesControllerTests {
 
         Assert.Equal(new Preferences("nord", "padded"), saved);
         Assert.Equal(saved, Value(await controller.Get(CancellationToken.None)));
-        Assert.Equal(new Preferences("core", "short"),
+        Assert.Equal(new Preferences("rift", "short"),
             Value(await ControllerFor(other, db.DeviceId).Get(CancellationToken.None)));
         Assert.Empty(await db.RowsAsync(employeeId: db.EmployeeId));
     }

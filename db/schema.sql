@@ -7,7 +7,7 @@ CREATE TABLE if not exists EMPLOYEE_ACCOUNT (
     pin_hash VARCHAR(255) NOT NULL,
     is_activated BOOLEAN NOT NULL DEFAULT TRUE,
     last_sign_in_at DATETIME NULL,
-    theme ENUM ('CORE', 'RIFT', 'NORD') NOT NULL DEFAULT 'CORE',
+    theme ENUM ('CORE', 'RIFT', 'NORD') NOT NULL DEFAULT 'RIFT',
     box_number_format ENUM ('SHORT', 'PADDED') NOT NULL DEFAULT 'SHORT'
 );
 

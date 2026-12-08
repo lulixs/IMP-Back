@@ -7,12 +7,12 @@ Both values are stored on the employee's row (`EMPLOYEE_ACCOUNT.theme` and `box_
 ## The preferences
 
 ```json
-{ "theme": "core", "boxNumberFormat": "short" }
+{ "theme": "rift", "boxNumberFormat": "short" }
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
-| `theme` | string | `core`, `rift`, or `nord`. Default `core` |
+| `theme` | string | `rift`, `nord`, or `core`. Default `rift` |
 | `boxNumberFormat` | string | `short` shows box 12 as `#12`. `padded` shows it as `#0012`, with zeros up to four digits (box 12345 stays `#12345`). Default `short`. Only changes how the app shows numbers: printed labels always use `#0012`, and search finds a box either way |
 
 ---
