@@ -223,7 +223,7 @@ Every audit entry that has `details` uses one shape, a list of changes (D-149, D
 | BOX RACKED | A `location` change if the box moved, and a `rackedSince` change if `resetRackedSince` was true. Null if neither |
 | BOX UNRACKED | Null. The box keeps its location while unracked |
 | EMPLOYEE EDITED | Changes to `name`, and `pin` with a note and no values |
-| MASTER EDITED | Changes to `email`, `alertThresholdDays`, `idleTimeoutMinutes`, `sessionTokenHours`, and `deviceTokenDays`, and `password` with a note and no values |
+| MASTER EDITED | Changes to `email`, `alertThresholdDays`, `idleTimeoutMinutes`, `sessionTokenHours`, `deviceTokenDays`, and `defaultTabletTheme`, and `password` with a note and no values |
 | CATEGORY EDITED | Changes to `name` and `symbol` |
 | ADDED, DELETED, RESTORED, PERMANENTLY_DELETED, ACTIVATED, DEACTIVATED | Null |
 

@@ -17,7 +17,7 @@ Only the Master account can add and remove buildings, with Master mode on (D-041
 
 ## GET /api/buildings
 
-Every building. Any employee can call it. Used by the Building dropdowns on the Box page and New Box, the re-rack popup, and the Building Management page (wireframe 11a).
+Every building. Any employee can call it. Used by the Building dropdowns on the Box page and New Box, the re-rack popup, and the Buildings page (wireframe 11a).
 
 ### Success: 200
 
@@ -34,7 +34,7 @@ Every building. Any employee can call it. Used by the Building dropdowns on the 
 |---|---|---|
 | `buildings` | array | Every building, sorted by name, ignoring capital letters |
 
-The dropdowns ignore the two counts. The Building Management page shows "5 boxes (2 deleted)" from them.
+The dropdowns ignore the two counts. The Buildings page shows "5 boxes (2 deleted)" from them.
 
 ### Errors
 
@@ -82,7 +82,7 @@ The server, in one transaction:
 
 ## DELETE /api/buildings/{id}
 
-Removes a building permanently. Master mode only (`[RequireMasterMode]`). The app asks first (wireframe 11c). Unlike categories, the Remove button is always offered, and a blocked removal shows the boxes in the way (wireframe 11a).
+Removes a building permanently. Master mode only (`[RequireMasterMode]`). The app asks first (wireframe 11c). The Remove button is always offered, even with Master mode off, when the app asks to turn it on first, and a blocked removal shows the boxes in the way (wireframe 11a). Categories work the same way.
 
 ### Success: 204
 
@@ -102,13 +102,13 @@ The server locks the building's row (`SELECT ... FOR UPDATE`) before it counts t
 |---|---|---|
 | 403 | Master mode is off | Turn on Master mode first. |
 | 404 | No building has this id | This building doesn't exist. |
-| 409 | Boxes still use the building | Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently. |
+| 409 | Boxes still use the building | Boxes are stored within this building. Move stored boxes to another building in order to proceed. |
 
 The 409 lists the boxes in the way in `details` (D-204), the same way as `DELETE /api/categories/{id}` in [categories.md](categories.md):
 
 ```json
 {
-  "error": "Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently.",
+  "error": "Boxes are stored within this building. Move stored boxes to another building in order to proceed.",
   "details": {
     "boxes": [
       { "id": 6377, "isDeleted": true },

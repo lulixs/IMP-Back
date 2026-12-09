@@ -111,7 +111,7 @@ public class BuildingsController : ControllerBase {
 
         // The app shows these boxes under the message.
         if (boxes.Count > 0) {
-            throw ApiError.Conflict("Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently.",
+            throw ApiError.Conflict("Boxes are stored within this building. Move stored boxes to another building in order to proceed.",
             details: new { boxes });
         }
 

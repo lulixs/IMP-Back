@@ -19,7 +19,8 @@ CREATE TABLE if not exists MASTER_ACCOUNT(
     alert_threshold_days SMALLINT NOT NULL DEFAULT 180 CHECK (alert_threshold_days BETWEEN 1 AND 365),
     idle_timeout_minutes SMALLINT NOT NULL DEFAULT 5 CHECK (idle_timeout_minutes BETWEEN 1 AND 60),
     session_token_hours SMALLINT NOT NULL DEFAULT 12 CHECK (session_token_hours BETWEEN 1 AND 24),
-    device_token_days SMALLINT NOT NULL DEFAULT 90 CHECK (device_token_days BETWEEN 1 AND 365)
+    device_token_days SMALLINT NOT NULL DEFAULT 90 CHECK (device_token_days BETWEEN 1 AND 365),
+    default_tablet_theme ENUM ('CORE', 'RIFT', 'NORD') NOT NULL DEFAULT 'RIFT'
 );
 
 CREATE TABLE if not exists DEVICE(

@@ -17,7 +17,7 @@ A decoded session token, for example:
 { "kind": "session", "sub": "1", "deviceId": 3, "iat": 1794200000, "exp": 1794243200 }
 ```
 
-`iat` and `exp` are seconds since January 1, 1970. `kind` stops one token from being used in place of the other. Master mode is not in any token. It can change during a session, so it lives in `DEVICE.is_elevated` (D-128). Master mode can change both lengths on the Settings page. A new length applies to tokens made after the change, and tokens already handed out keep their `exp`. The defaults of 90 and 12 are placeholders until Thrift on Purpose confirms them (deferred item 4).
+`iat` and `exp` are seconds since January 1, 1970. `kind` stops one token from being used in place of the other. Master mode is not in any token. It can change during a session, so it lives in `DEVICE.is_elevated` (D-128). Master mode can change both lengths on the Store Settings page. A new length applies to tokens made after the change, and tokens already handed out keep their `exp`. The defaults of 90 and 12 are placeholders until Thrift on Purpose confirms them (deferred item 4).
 
 Each request carries one token, as `Authorization: Bearer <token>` (D-164):
 
@@ -48,19 +48,20 @@ None of these endpoints write audit entries. Sign-ins and tablet setup are not l
 
 ## GET /api/setup/status
 
-Tells a tablet with no device token whether the store has been set up, so it opens first-time setup or tablet setup.
+Tells a tablet with no device token whether the store has been set up, so it opens first-time setup or tablet setup, and the store's default tablet theme for those screens, which it needs before anyone signs in.
 
-**Token:** none.
+**Token:** none. The default tablet theme is a display choice, not a secret.
 
 ### Success: 200
 
 ```json
-{ "isSetUp": true }
+{ "isSetUp": true, "defaultTabletTheme": "rift" }
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
 | `isSetUp` | bool | True once the `MASTER_ACCOUNT` row exists |
+| `defaultTabletTheme` | string | The theme for the screens shown while no employee is signed in, from the store settings (`defaultTabletTheme` in [settings.md](settings.md)). `rift` until the store is set up |
 
 ### Errors
 

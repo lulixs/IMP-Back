@@ -1,6 +1,6 @@
 # Preferences
 
-Endpoints for the signed-in employee's own display choices: the app's theme and how box numbers are written. They are on the Settings page, opened by tapping the name card at the bottom of the sidebar. Each employee changes only their own, Master mode or not. Every endpoint here takes the session token (D-164), and the employee is the one named in it. Errors use the shared format in [README.md](README.md).
+Endpoints for the signed-in employee's own display choices: the app's theme and how box numbers are written. They are on the Preferences page, opened by tapping the name card at the bottom of the sidebar. Each employee changes only their own, Master mode or not. Every endpoint here takes the session token (D-164), and the employee is the one named in it. Errors use the shared format in [README.md](README.md).
 
 Both values are stored on the employee's row (`EMPLOYEE_ACCOUNT.theme` and `box_number_format`), so they follow the employee to whichever tablet they sign in on. Store-wide settings are in [settings.md](settings.md).
 
@@ -33,7 +33,7 @@ Only the session token errors in [README.md](README.md).
 
 ## PUT /api/preferences
 
-Changes the signed-in employee's preferences. The Settings page saves as soon as a choice is tapped, and sends both values, the unchanged one as it was.
+Changes the signed-in employee's preferences. The Preferences page saves as soon as a choice is tapped, and sends both values, the unchanged one as it was.
 
 ### Request
 

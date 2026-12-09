@@ -24,12 +24,14 @@ public class SetupController : ControllerBase {
         this.tokens = tokens;
     }
 
-    // GET /api/setup/status. Tells a tablet with no device token whether to open first-time setup or tablet setup.
+    // GET /api/setup/status. Tells a tablet with no device token whether to open first-time setup or tablet setup, and
+    // every tablet the store's default tablet theme, for the screens shown before anyone signs in. Rift before setup.
     [HttpGet("status")]
     public async Task<IActionResult> GetStatus(CancellationToken ct) {
         await using var connection = await db.OpenConnectionAsync(ct);
-        var isSetUp = await MasterAccount.ExistsAsync(connection, ct);
-        return Ok(new { isSetUp });
+        var defaultTabletTheme = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT LOWER(default_tablet_theme) FROM MASTER_ACCOUNT WHERE id = 1", cancellationToken: ct));
+        return Ok(new { isSetUp = defaultTabletTheme is not null, defaultTabletTheme = defaultTabletTheme ?? "rift" });
     }
 
     // POST /api/setup. Creates the Master account, this tablet, and the first employee, and signs that employee in.

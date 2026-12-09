@@ -9,8 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Imp.Api.Controllers;
 
-// The store-wide settings from docs/api/settings.md: the alert threshold, idle sign-out, and how long session and
-// device tokens last. Everyone can read them, and only Master mode can change them.
+// The store-wide settings from docs/api/settings.md: the alert threshold, idle sign-out, how long session and device
+// tokens last, and the default tablet theme for the screens shown while no one is signed in. Everyone can read them,
+// and only Master mode can change them.
 [ApiController]
 [Route("api/settings")]
 [Authorize(Policy = AuthPolicies.Session)]
@@ -25,9 +26,11 @@ public class SettingsController : ControllerBase {
     public const string IdleTimeoutError = "Idle sign-out must be 1 to 60 minutes.";
     public const string SessionHoursError = "Session length must be 1 to 24 hours.";
     public const string DeviceDaysError = "Tablet sign-in must be 1 to 365 days.";
+    public const string DefaultTabletThemeError = "Choose a default tablet theme.";
 
     private const string SelectSettings = """
-        SELECT alert_threshold_days, idle_timeout_minutes, session_token_hours, device_token_days
+        SELECT alert_threshold_days, idle_timeout_minutes, session_token_hours, device_token_days,
+               LOWER(default_tablet_theme) AS default_tablet_theme
         FROM MASTER_ACCOUNT WHERE id = 1
         """;
 
@@ -46,7 +49,7 @@ public class SettingsController : ControllerBase {
         return Ok(settings);
     }
 
-    // PUT /api/settings. Master mode only. Saves all four and writes one MASTER EDITED entry if anything changed.
+    // PUT /api/settings. Master mode only. Saves all five and writes one MASTER EDITED entry if anything changed.
     [HttpPut]
     [RequireMasterMode]
     public async Task<ActionResult<StoreSettings>> Save(SettingsRequest request, CancellationToken ct) {
@@ -70,6 +73,8 @@ public class SettingsController : ControllerBase {
             changes.Add(new("sessionTokenHours", old.SessionTokenHours, wanted.SessionTokenHours));
         if (wanted.DeviceTokenDays != old.DeviceTokenDays)
             changes.Add(new("deviceTokenDays", old.DeviceTokenDays, wanted.DeviceTokenDays));
+        if (wanted.DefaultTabletTheme != old.DefaultTabletTheme)
+            changes.Add(new("defaultTabletTheme", old.DefaultTabletTheme, wanted.DefaultTabletTheme));
 
         // Nothing changed: no write and no audit entry.
         if (changes.Count == 0) {
@@ -80,7 +85,8 @@ public class SettingsController : ControllerBase {
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE MASTER_ACCOUNT
             SET alert_threshold_days = @AlertThresholdDays, idle_timeout_minutes = @IdleTimeoutMinutes,
-                session_token_hours = @SessionTokenHours, device_token_days = @DeviceTokenDays
+                session_token_hours = @SessionTokenHours, device_token_days = @DeviceTokenDays,
+                default_tablet_theme = UPPER(@DefaultTabletTheme)
             WHERE id = 1
             """, wanted, transaction, cancellationToken: ct));
 
@@ -108,12 +114,18 @@ public class SettingsController : ControllerBase {
         if (!InRange(request.IdleTimeoutMinutes, MaxIdleTimeoutMinutes)) throw ApiError.BadRequest(IdleTimeoutError);
         if (!InRange(request.SessionTokenHours, MaxSessionTokenHours)) throw ApiError.BadRequest(SessionHoursError);
         if (!InRange(request.DeviceTokenDays, MaxDeviceTokenDays)) throw ApiError.BadRequest(DeviceDaysError);
+        // Any letter case is accepted, and the answer is lowercase, as in PreferencesController.
+        var defaultTabletTheme = request.DefaultTabletTheme?.Trim().ToLowerInvariant();
+        if (defaultTabletTheme is null || !PreferencesController.Themes.Contains(defaultTabletTheme)) {
+            throw ApiError.BadRequest(DefaultTabletThemeError);
+        }
 
         return new StoreSettings {
             AlertThresholdDays = request.AlertThresholdDays!.Value,
             IdleTimeoutMinutes = request.IdleTimeoutMinutes!.Value,
             SessionTokenHours = request.SessionTokenHours!.Value,
             DeviceTokenDays = request.DeviceTokenDays!.Value,
+            DefaultTabletTheme = defaultTabletTheme,
         };
     }
 
