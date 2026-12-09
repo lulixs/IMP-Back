@@ -34,7 +34,7 @@ public class CategoriesWriteTests {
     private const string NameTaken = "A category with this name already exists. Choose another name.";
     private const string DoesNotExist = "This category doesn't exist.";
     private const string BoxesStillUseIt =
-        "Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently.";
+        "Boxes are stored within this category. Move stored boxes to another category in order to proceed.";
     private const string TurnOnMasterModeFirst = "Turn on Master mode first.";
 
     // Setup

@@ -11,6 +11,7 @@ public class SettingsRequest {
     public int? IdleTimeoutMinutes { get; set; }
     public int? SessionTokenHours { get; set; }
     public int? DeviceTokenDays { get; set; }
+    public string? DefaultTabletTheme { get; set; }
 }
 
 // PUT /api/preferences

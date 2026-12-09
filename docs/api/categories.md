@@ -37,7 +37,7 @@ Every category. Used by the Category dropdowns on the Box page and New Box, the 
 |---|---|---|
 | `categories` | array | Every category, sorted by name, ignoring capital letters |
 
-The dropdowns and the filter ignore the two counts. The Categories page shows "12 active boxes" from `activeBoxCount`. With Master mode on, a category with any boxes (`activeBoxCount + deletedBoxCount > 0`) shows "in use, cannot be deleted" and its Delete button is grayed out.
+The dropdowns and the filter ignore the two counts. The Categories page shows "12 active boxes" from `activeBoxCount`. The app reloads the list when Delete is tapped, and uses the two counts to decide whether to ask first (no boxes) or go straight to the delete, whose 409 lists the boxes in the way.
 
 ### Errors
 
@@ -123,7 +123,7 @@ When something changed, the server, in one transaction:
 
 ## DELETE /api/categories/{id}
 
-Deletes a category permanently. Master mode only (`[RequireMasterMode]`). The app asks first (wireframe 08c), and only offers Delete for a category with no boxes, but the server checks again.
+Deletes a category permanently. Master mode only (`[RequireMasterMode]`). Delete is always offered, like Remove on buildings. With Master mode off, the app asks to turn it on first. It asks before deleting a category with no boxes (wireframe 08c), and for a category boxes still use it sends the delete without asking, so the 409 shows the boxes in the way (wireframe 11a).
 
 ### Success: 204
 
@@ -143,13 +143,13 @@ The server locks the category's row (`SELECT ... FOR UPDATE`) before it counts t
 |---|---|---|
 | 403 | Master mode is off | Turn on Master mode first. |
 | 404 | No category has this id | This category doesn't exist. |
-| 409 | Boxes still use the category | Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently. |
+| 409 | Boxes still use the category | Boxes are stored within this category. Move stored boxes to another category in order to proceed. |
 
 The 409 also lists the boxes in the way in `details` (D-204), sorted by box number, so the app can show them as wireframe 11a does for buildings:
 
 ```json
 {
-  "error": "Boxes still use this category. Move the active boxes to another category. Restore and move the deleted boxes, or delete them permanently.",
+  "error": "Boxes are stored within this category. Move stored boxes to another category in order to proceed.",
   "details": {
     "boxes": [
       { "id": 6377, "isDeleted": true },

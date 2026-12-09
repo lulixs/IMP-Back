@@ -22,7 +22,7 @@ public class BuildingsWritesTests : IAsyncLifetime {
     private const string NameTaken = "A building with this name already exists. Choose another name.";
     private const string NoSuchBuilding = "This building doesn't exist.";
     private const string InUse =
-        "Boxes still use this building. Move the active boxes to another building. Restore and move the deleted boxes, or delete them permanently.";
+        "Boxes are stored within this building. Move stored boxes to another building in order to proceed.";
 
     // Setup
 
