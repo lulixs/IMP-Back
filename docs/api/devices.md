@@ -40,7 +40,7 @@ Every tablet that has been set up and isn't removed, sorted by tablet name, whet
 | `devices` | array | Every tablet that isn't removed, sorted by name, ignoring capital letters |
 | `devices[].id` | int | Tablet id |
 | `devices[].name` | string | Tablet name |
-| `devices[].isThisTablet` | bool | True for the tablet making the request, from the session token. The app shows the "This tablet" tag |
+| `devices[].isThisTablet` | bool | True for the tablet making the request, from the session token. The app shows the "This device" tag |
 | `devices[].activeEmployee` | object or null | `id` and `name` of the employee signed in on it. Null when no one is, and the app shows "No one signed in" |
 | `devices[].isElevated` | bool | Whether Master mode is on there. The app shows "Master on" or "Master off". Always false with no one signed in |
 | `devices[].lastActivityAt` | string | The tablet's last request to the server, in UTC (`...Z`). The app shows it in local time |

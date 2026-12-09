@@ -3,12 +3,15 @@ using Imp.Api.Data;
 using Imp.Api.Errors;
 using Imp.Api.Models;
 using Imp.Api.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
 
 namespace Imp.Api.Controllers;
 
 // Setting up another tablet, and signing a tablet back in after its approval ends (90 days by default), from docs/api/auth.md.
+// Also the Signed-in Devices list, from docs/api/devices.md. Its token rules are on the method, not the class,
+// because the two POSTs take no session token.
 [ApiController]
 [Route("api/devices")]
 public class DevicesController : ControllerBase {
@@ -22,6 +25,28 @@ public class DevicesController : ControllerBase {
         this.db = db;
         this.hasher = hasher;
         this.tokens = tokens;
+    }
+
+    // GET /api/devices. Every tablet that isn't removed, whether or not anyone is signed in on it (D-211), sorted by
+    // name. The column's collation ignores capital letters, so plain ORDER BY sorts the way the contract asks.
+    [HttpGet]
+    [Authorize(Policy = AuthPolicies.Session)]
+    [RequireMasterMode]
+    public async Task<IActionResult> GetAll(CancellationToken ct) {
+        int deviceId = User.GetDeviceId()!.Value;
+        await using var connection = await db.OpenConnectionAsync(ct);
+        var rows = await connection.QueryAsync<DeviceListRow>(new CommandDefinition(
+            """
+            SELECT d.id, d.device_name AS name, d.id = @deviceId AS is_this_tablet,
+                   d.active_employee_id, e.name AS active_employee_name,
+                   d.is_elevated, d.last_activity_at
+            FROM DEVICE d
+            LEFT JOIN EMPLOYEE_ACCOUNT e ON e.id = d.active_employee_id
+            WHERE d.removed_at IS NULL
+            ORDER BY d.device_name, d.id
+            """,
+            new { deviceId }, cancellationToken: ct));
+        return Ok(new { devices = rows.Select(DeviceListItem.FromRow) });
     }
 
     // POST /api/devices. No token. Checks the Master email and password, then creates the tablet's DEVICE row.
