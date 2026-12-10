@@ -53,6 +53,7 @@ IMP-Back/
 ├── .editorconfig                     C# formatting: opening braces on the same line
 ├── .vscode/extensions.json           the VS Code extensions to install (C# Dev Kit)
 ├── global.json                       pins the .NET SDK to 10.0.x
+├── deploy.sh                         builds the API and puts it on the live server (see Deploying to the server)
 ├── IMP-Back.slnx                     the solution file, which lists both projects so dotnet test finds them
 ├── .claude/                          the prompt-logging hook (see Claude prompt logs)
 ├── claude_logs/                      prompts sent to Claude Code, written only by the hook
@@ -453,6 +454,75 @@ The sample data has 20 boxes across 4 buildings and 9 categories, with all three
 ## HTTP now, HTTPS later
 
 The API runs on plain HTTP while we develop on our own computers (decision D-136). Before the beta, the real server will use HTTPS through Nginx, which sits in front of the API on the server and handles the encryption. The API itself stays on HTTP behind Nginx, so **do not add HTTPS redirects or certificates to this project.** The Flutter app's address will change to an `https://` address at that point.
+
+## Deploying to the server
+
+Luke deploys the backend to the live server (D-153). The server's address isn't written in this repo, because the repo is public. Luke posts it in the team chat, and the commands here use the SSH name `imp-server` instead.
+
+### Once per computer
+
+Luke adds your SSH key to the server. Then add this to `~/.ssh/config`, with the address from the team chat:
+
+```
+Host imp-server
+    HostName <server address>
+    User ubuntu
+```
+
+`ssh imp-server` should now sign you in.
+
+### On the server
+
+| What | Where |
+|---|---|
+| The API | the `imp-api` systemd service, running from `/opt/imp/api` |
+| Its settings (`ConnectionStrings__IMP`, `Jwt__Secret`, `ASPNETCORE_URLS`, `Cors__AllowedOrigins__0`) | `/etc/imp/imp.env`, never in git |
+| Its log files | `/opt/imp/api/logs/`, kept by every deploy |
+| MySQL 8 | installed on the server, not in Docker. Open it with `sudo mysql IMP` |
+
+There is no .NET installed on the server. The API is published self-contained, with the .NET runtime bundled in (D-252).
+
+### 1. Change the database first, if needed
+
+`schema.sql` only creates tables that are missing, so a change to an existing table is made by hand, before deploying the code that needs it. Back up first, then run the change:
+
+```
+ssh imp-server
+sudo mysqldump IMP > ~/IMP-before-$(date +%F).sql
+sudo mysql IMP -e "ALTER TABLE ..."
+```
+
+Skip this when no table changed.
+
+### 2. Deploy
+
+From the repo folder, on `main`, with the local database running:
+
+```
+./deploy.sh
+```
+
+It stops unless `main` is clean and matches GitHub. Then it runs `dotnet test`, builds the API for Linux (`dotnet publish -r linux-x64 --self-contained`), copies it to `/opt/imp/api` (removing old files but keeping `logs/`), restarts `imp-api`, and waits for `/api/health/database` to answer. It ends with `{"database":"ok"}` and `Deployed <commit> to imp-server.`
+
+If it ends with "The API did not answer", read why with:
+
+```
+ssh imp-server "sudo journalctl -u imp-api -n 50 --no-pager"
+```
+
+### Backups
+
+Every night at 03:00 UTC, root's crontab runs `/usr/local/bin/imp-backup.sh`, which dumps the `IMP` database to `/var/backups/imp/IMP-YYYY-MM-DD.sql.gz` and deletes dumps older than 14 days (D-253). Root signs in to MySQL through the system account, so no password is stored for it. To see the dumps:
+
+```
+ssh imp-server "sudo ls -la /var/backups/imp"
+```
+
+The dumps are on the server's own disk, so they cover bad data but not losing the server. Only Lightsail snapshots cover that (D-177).
+
+### Keeping .NET up to date
+
+The server runs the .NET version of the laptop that deployed it. .NET security fixes only reach the server through a deploy, so update the .NET SDK and redeploy about once a month, even when nothing else changed.
 
 ## Common problems
 
